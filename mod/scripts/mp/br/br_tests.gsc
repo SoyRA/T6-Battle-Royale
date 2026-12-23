@@ -1,0 +1,976 @@
+// =====================================================================
+//  Battle Royale T6 - Tests: automatic checks with bots (br_debug 1)
+//  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
+//
+//  Dvars (set them before the map loads, together with br_debug 1):
+//    br_testbots N        adds N bots; br_testbotsdelay S: S seconds after the map loads (3)
+//    br_selftest 1        a player gets every weapon, attachment, perk and throwable
+//    br_swaptest 1        weapon swap when the held one has attachments
+//    br_racetest 1        two bots pick up the same weapon on the same frame
+//    br_testairdrops N    N supply drops right after the deploy
+//    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
+//    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
+//    br_dumpmap 1         map data for tools/draw_map.py
+//    br_bottrace 1        what drives each bot, twice a second
+//    br_itemiconsbots 1   bots get the item markers too
+//  Results go to games_mp.log ("BR;..."). tools/compile_test.ps1 runs them.
+// =====================================================================
+#include common_scripts\utility;
+#include maps\mp\_utility;
+#include maps\mp\gametypes\_hud_util;
+#include scripts\mp\_br;
+#include scripts\mp\br\br_data;
+#include scripts\mp\br\br_map;
+#include scripts\mp\br\br_flow;
+#include scripts\mp\br\br_damage;
+#include scripts\mp\br\br_storm;
+#include scripts\mp\br\br_loot;
+#include scripts\mp\br\br_pickup;
+#include scripts\mp\br\br_inventory;
+#include scripts\mp\br\br_airdrop;
+#include scripts\mp\br\br_hud;
+#include scripts\mp\br\br_bots;
+#include scripts\mp\br\br_lang;
+#include scripts\mp\br\br_rules;
+#include scripts\mp\br\br_debug;
+
+// =====================================================================
+//  START
+// =====================================================================
+// From init() in _br.gsc
+br_testsinit()
+{
+    if ( !level.br_debug )
+        return;
+    level thread br_statswatchall();
+    level thread br_testbots();
+    if ( getdvarint( "br_dumpmap" ) )
+        level thread br_dumpmap();
+}
+
+// From br_lobbyflow(), once everybody has landed
+br_testsplaying()
+{
+    if ( !level.br_debug )
+        return;
+    if ( getdvarintdefault( "br_racetest", 0 ) )
+        level thread br_racetest();
+    if ( getdvarintdefault( "br_hazardtest", 0 ) )
+        level thread br_hazardtest();
+    if ( getdvarintdefault( "br_dmgtest", 0 ) )
+        level thread br_dmgtest();
+    if ( getdvarintdefault( "br_testairdrops", 0 ) > 0 )
+        level thread br_testairdrops( getdvarintdefault( "br_testairdrops", 0 ) );
+}
+
+// From br_deploy(), for each player that lands. Returns 1 when a test moves
+// this bot, so it gets no loot AI.
+br_testsdeployed()
+{
+    if ( !level.br_debug )
+        return 0;
+    busy = 0;
+    if ( self is_bot() && getdvarintdefault( "br_swaptest", 0 ) && !isdefined( level.br_swaptestrunning ) )
+    {
+        level.br_swaptestrunning = 1;
+        self thread br_swaptest();
+        busy = 1;
+    }
+    else if ( getdvarintdefault( "br_racetest", 0 ) || getdvarintdefault( "br_dmgtest", 0 ) )
+        busy = 1;
+    if ( getdvarintdefault( "br_selftest", 0 ) && !isdefined( level.br_selftestrunning ) )
+    {
+        level.br_selftestrunning = 1;
+        self thread br_selftest();
+    }
+    return busy;
+}
+
+// =====================================================================
+//  BOTS
+// =====================================================================
+br_testbots()
+{
+    n = getdvarintdefault( "br_testbots", 0 );
+    if ( n <= 0 )
+        return;
+    // The delay can go past the prematch, to join like a late player
+    wait getdvarintdefault( "br_testbotsdelay", 3 );
+    for ( i = 0; i < n; i++ )
+    {
+        ok = maps\mp\bots\_bot::spawn_bot( "autoassign" );
+        if ( isdefined( ok ) && ok )
+            br_log( "testbot added" );
+        else
+            br_log( "testbot FAILED" );
+        wait 0.5;
+    }
+}
+
+// One line per bot and tick (br_botthink) with what drives it
+br_bottrace()
+{
+    t = "none";
+    if ( isdefined( self.br_bottarget ) )
+        t = self.br_bottarget.br_type + "@" + int( distance( self.origin, self.br_bottarget.origin ) );
+    e = "none";
+    if ( self br_bothasenemy() )
+        e = self.bot.threat.entity.name + "@" + int( distance( self.origin, self.bot.threat.entity.origin ) );
+    near = 0;
+    foreach ( item in level.br_items )
+    {
+        if ( isdefined( item ) && distance( self.origin, item.origin ) < 300 )
+            near++;
+    }
+    zone = "-";
+    if ( isdefined( self.br_botzonetime ) )
+        zone = "walk";
+    br_log( "bottrace;" + self.name + ";pos=" + self.origin + ";armed=" + self br_botarmed() + ";cur=" + self getcurrentweapon() + ";target=" + t + ";prio=" + self.br_botgoalprio + ";enemy=" + e + ";zone=" + zone + ";near300=" + near + ";skip=" + self.br_botskip.size + ";goals=" + self hasgoal( "br_loot" ) + self hasgoal( "br_zone" ) + self hasgoal( "enemy_patrol" ) + self hasgoal( "cover" ) + self hasgoal( "flee" ) );
+}
+
+// =====================================================================
+//  STATS: the mod must not change the player's saved XP or rank
+// =====================================================================
+br_statswatchall()
+{
+    for ( ;; )
+    {
+        level waittill( "connected", player );
+        player thread br_statswatch();
+    }
+}
+
+// Logs each change of a player's saved XP (RANKXP), rank and score
+br_statswatch()
+{
+    self endon( "disconnect" );
+    last = "";
+    for ( ;; )
+    {
+        wait 0.5;
+        if ( !isdefined( self.pers["rank"] ) )
+            continue;
+        cur = "dstat=" + self getdstat( "playerstatslist", "RANKXP", "StatValue" ) + ";persxp=" + br_str( self.pers["rankxp"] ) + ";rank=" + self.pers["rank"] + ";plevel=" + br_str( self.pers["plevel"] ) + ";score=" + br_str( self.pers["score"] ) + ";ranked=" + level.rankedmatch;
+        if ( cur != last )
+            br_log( "stats;xp;" + self.name + ";" + cur );
+        last = cur;
+    }
+}
+
+br_str( v )
+{
+    if ( !isdefined( v ) )
+        return "undefined";
+    return "" + v;
+}
+
+// =====================================================================
+//  INVENTORY
+// =====================================================================
+// The first deployed player gets every weapon, attachment, perk and throwable,
+// and the result is logged
+br_selftest()
+{
+    self endon( "disconnect" );
+    wait 2;
+    br_log( "selftest;start;" + self.name );
+    br_testbaseline();
+    foreach ( base in level.br_weaponlist )
+    {
+        self br_giveweapon( base, 4, weaponclipsize( base ), 10 );
+        br_log( "selftest;weapon;" + base + ";has=" + self hasweapon( base ) + ";class=" + weaponclass( base ) + ";stock=" + self getweaponammostock( base ) + ";model=" + getweaponmodel( base ) );
+        wait 0.1;
+        allowed = "?";
+        if ( isdefined( level.br_allowedatt[base] ) )
+        {
+            allowed = "";
+            foreach ( a in level.br_allowedatt[base] )
+                allowed = allowed + a + " ";
+        }
+        br_log( "selftest;allowed;" + base + ";" + allowed );
+        foreach ( att in level.br_attachmentlist )
+        {
+            self br_dropweapon( self br_findslotweapon( base ) );
+            self br_giveweapon( base, 4, weaponclipsize( base ), 10 );
+            self.br_forcecurrent = self br_findslotweapon( base );
+            ok = self br_giveattachment( att );
+            now = self br_findslotweapon( base );
+            br_log( "selftest;attach;" + base + "+" + att + ";ok=" + ok + ";now=" + now + ";clip=" + weaponclipsize( now ) );
+            self.br_forcecurrent = undefined;
+            br_selftestcleanup();
+            wait 0.05;
+        }
+        self br_dropweapon( self br_findslotweapon( base ) );
+        self br_giveweapon( base, 4, weaponclipsize( base ), 10 );
+        self.br_forcecurrent = self br_findslotweapon( base );
+        self br_giveattachment( "silencer" );
+        self.br_forcecurrent = self br_findslotweapon( base );
+        ok = self br_giveattachment( "extclip" );
+        br_log( "selftest;attach2;" + base + ";ok=" + ok + ";now=" + self br_findslotweapon( base ) );
+        // Try every other attachment on top: the third fits (3 on
+        // primaries, 2 on pistols), the next ones are refused or swap out an
+        // incompatible one
+        foreach ( att in level.br_attachmentlist )
+        {
+            if ( att == "silencer" || att == "extclip" )
+                continue;
+            self.br_forcecurrent = self br_findslotweapon( base );
+            ok = self br_giveattachment( att );
+            if ( ok )
+                br_log( "selftest;attach3;" + base + "+" + att + ";now=" + self br_findslotweapon( base ) );
+        }
+        br_log( "selftest;attachend;" + base + ";now=" + self br_findslotweapon( base ) );
+        self.br_forcecurrent = undefined;
+        self br_dropweapon( self br_findslotweapon( base ) );
+        br_selftestcleanup();
+        wait 0.05;
+    }
+    foreach ( key in level.br_perklist )
+    {
+        self br_giveperk( key );
+        has = "";
+        foreach ( sp in level.br_perks[key].specialties )
+            has = has + sp + "=" + self hasperk( sp ) + " ";
+        br_log( "selftest;perk;" + key + ";" + has );
+    }
+    foreach ( w, n in level.br_lethals )
+    {
+        // first must be the same as ammo, and second 0 (nothing is lost)
+        first = self br_givethrowable( w, 2 );
+        second = self br_givethrowable( w, 2 );
+        br_log( "selftest;lethal;" + w + ";first=" + first + ";second=" + second + ";has=" + self hasweapon( w ) + ";ammo=" + self getweaponammoclip( w ) );
+    }
+    foreach ( w, n in level.br_tacticals )
+    {
+        // first must be the same as ammo, and second 0 (nothing is lost)
+        first = self br_givethrowable( w, 2 );
+        second = self br_givethrowable( w, 2 );
+        br_log( "selftest;tactical;" + w + ";first=" + first + ";second=" + second + ";has=" + self hasweapon( w ) + ";ammo=" + self getweaponammoclip( w ) );
+    }
+    foreach ( att, list in level.br_attcompat )
+        br_log( "selftest;compat;" + att + ";" + list.size );
+    foreach ( key, m in level.br_itemmodel )
+        br_log( "selftest;itemmodel;" + key + ";" + m );
+    br_log( "selftest;done" );
+}
+
+// The first deployed bot (without its loot AI) holds a legendary SCAR and a
+// common SCAR with two attachments, in hand, and picks up an AN-94: the common
+// one must go. The engine reorders the attachments in the name (br_sameweapon).
+br_swaptest()
+{
+    self endon( "disconnect" );
+    wait 2;
+    orders = [];
+    orders[0] = "silencer reflex";
+    orders[1] = "reflex silencer";
+    orders[2] = "extclip";
+    orders[3] = "grip acog";
+    br_testbaseline();
+    foreach ( o in orders )
+    {
+        for ( i = 0; i < 2; i++ )
+            self br_dropweapon( self.br_slots[i] );
+        self br_giveweapon( "scar_mp", 4, 20, 40 );
+        wait 0.5;
+        common = "scar_mp";
+        foreach ( a in strtok( o, " " ) )
+            common = common + "+" + a;
+        self giveweapon( common, 0, self br_weaponoptions( 1 ) );
+        self.br_slots[1] = common;
+        self.br_rarity[common] = 1;
+        self switchtoweapon( common );
+        wait 2;
+        br_log( "swaptest;given=" + common + ";has=" + self hasweapon( common ) + ";current=" + self getcurrentweapon() + ";slots=" + self.br_slots[0] + "," + self.br_slots[1] + ";list=" + br_swaptestlist( self getweaponslistprimaries() ) );
+        self br_giveweapon( "an94_mp", 0, 30, 30 );
+        wait 1;
+        br_log( "swaptest;after;slots=" + self.br_slots[0] + "," + self.br_slots[1] + ";rarity0=" + self.br_rarity[self.br_slots[0]] + ";rarity1=" + self.br_rarity[self.br_slots[1]] );
+        br_selftestcleanup();
+    }
+    br_log( "swaptest;end" );
+}
+
+br_swaptestlist( list )
+{
+    s = "";
+    foreach ( w in list )
+        s = s + w + " ";
+    return s;
+}
+
+br_findslotweapon( base )
+{
+    for ( i = 0; i < 2; i++ )
+    {
+        if ( isdefined( self.br_slots[i] ) && br_weaponbase( self.br_slots[i] ) == base )
+            return self.br_slots[i];
+    }
+    return "none";
+}
+
+// Items that exist when a test starts: br_selftestcleanup keeps them
+br_testbaseline()
+{
+    foreach ( item in level.br_items )
+        item.br_baseline = 1;
+}
+
+// The self-test drops hundreds of weapons: delete them at once, or the game
+// runs out of entities ("G_Spawn: no free entities")
+br_selftestcleanup()
+{
+    // Delete everything that did not exist when the test started (br_baseline)
+    todelete = [];
+    foreach ( item in level.br_items )
+    {
+        if ( isdefined( item ) && !isdefined( item.br_baseline ) )
+            todelete[todelete.size] = item;
+    }
+    foreach ( item in todelete )
+        br_deleteitem( item );
+}
+
+// Two bots stand on the same weapon and press use on the same frame, through the
+// normal pickup loop (br_usablesloop), like two players pressing the key together.
+// Logs how many of them got the weapon: it must always be exactly 1.
+br_racetest()
+{
+    level endon( "game_ended" );
+    wait 4;
+    bots = [];
+    foreach ( p in level.br_alive )
+    {
+        if ( isdefined( p ) && isalive( p ) && p is_bot() )
+            bots[bots.size] = p;
+    }
+    if ( bots.size < 2 )
+    {
+        br_log( "racetest;skipped;bots=" + bots.size );
+        return;
+    }
+    a = bots[0];
+    b = bots[1];
+    pos = a.origin;
+    tests = [];
+    tests[0] = "as50_mp";
+    tests[1] = "dsr50_mp";
+    tests[2] = "ballista_mp";
+    tests[3] = "svu_mp";
+    tests[4] = "ksg_mp";
+    a freezecontrols( 1 );
+    b freezecontrols( 1 );
+    br_testbaseline();
+    foreach ( n, base in tests )
+    {
+        if ( !isalive( a ) || !isalive( b ) )
+            break;
+        // The weapon swapped out in the last trial is at their feet: they would take it
+        br_selftestcleanup();
+        before = br_racecount( base );
+        br_spawnweaponitem( pos + ( 0, 0, 8 ), base, 2, weaponclipsize( base ), 10 );
+        a setorigin( pos + ( 20, 0, 0 ) );
+        b setorigin( pos + ( -20, 0, 0 ) );
+        wait 0.3;
+        a pressusebutton( 0.3 );
+        b pressusebutton( 0.3 );
+        wait 1;
+        got = a hasweapon( base ) + b hasweapon( base );
+        left = br_racecount( base ) - before;
+        br_log( "racetest;trial=" + n + ";weapon=" + base + ";a=" + a hasweapon( base ) + ";b=" + b hasweapon( base ) + ";owners=" + got + ";testitemleft=" + left );
+    }
+    if ( isalive( a ) )
+        a freezecontrols( 0 );
+    if ( isalive( b ) )
+        b freezecontrols( 0 );
+    br_log( "racetest;done" );
+}
+
+br_racecount( base )
+{
+    n = 0;
+    foreach ( it in level.br_items )
+    {
+        if ( isdefined( it ) && isdefined( it.br_weapon ) && br_weaponbase( it.br_weapon ) == base )
+            n++;
+    }
+    return n;
+}
+
+// =====================================================================
+//  MAP
+// =====================================================================
+br_testairdrops( n )
+{
+    level endon( "game_ended" );
+    wait 3;
+    for ( i = 0; i < n; i++ )
+    {
+        level thread br_airdrop();
+        wait 1;
+    }
+}
+
+// One bot is moved onto every loot item and every deploy point used, and whatever
+// hurts it there is logged ("hazard;...", br_onplayerdamage): kill volumes outside
+// the map, etc. The bot takes no damage. Ends with "hazardtest done;checked=N".
+br_hazardtest()
+{
+    wait 3;
+    bot = undefined;
+    foreach ( p in level.br_alive )
+    {
+        if ( p is_bot() )
+        {
+            bot = p;
+            break;
+        }
+    }
+    if ( !isdefined( bot ) )
+    {
+        br_log( "hazardtest;no bot" );
+        return;
+    }
+    bot freezecontrols( 1 );
+    spots = [];
+    names = [];
+    foreach ( item in level.br_items )
+    {
+        spots[spots.size] = item.origin;
+        names[names.size] = "item_" + item.br_type;
+    }
+    foreach ( pos in level.br_deployused )
+    {
+        spots[spots.size] = pos;
+        names[names.size] = "deploy";
+    }
+    foreach ( pos in level.br_lootpoints )
+    {
+        spots[spots.size] = pos;
+        names[names.size] = "lootpoint";
+    }
+    // br_hazardtest 2: also random ground points over the whole map (no
+    // reachability filter), to find what kills a player outside the map
+    if ( getdvarint( "br_hazardtest" ) == 2 )
+    {
+        for ( t = 0; t < 600 && spots.size < 500; t++ )
+        {
+            ang = randomint( 360 );
+            off = anglestoforward( ( 0, ang, 0 ) ) * randomfloat( level.br_startradius );
+            g = br_groundpos( level.br_center + ( off[0], off[1], 0 ) );
+            if ( !isdefined( g ) )
+                continue;
+            spots[spots.size] = g;
+            if ( isdefined( br_reachablepos( g ) ) )
+                names[names.size] = "random_reachable";
+            else
+                names[names.size] = "random_unreachable";
+        }
+    }
+    for ( i = 0; i < spots.size; i++ )
+    {
+        if ( !isalive( bot ) )
+            break;
+        bot.br_hazardtest = names[i];
+        bot setorigin( spots[i] + ( 0, 0, 4 ) );
+        wait 0.6;
+    }
+    bot.br_hazardtest = undefined;
+    br_log( "hazardtest done;checked=" + spots.size );
+}
+
+// Writes to the log every place where a player or a supply drop can land (always
+// on a navigation node) and where loot can appear, to draw them over the minimap
+// (tools/draw_map.py). Two separate checks tell whether each one is in the play
+// area:
+//   to, from  the bots' navigation finds a path to / from the map's spawns
+//   walk      the place was reached by br_dumpwalk, which does not use the nodes
+br_dumpmap()
+{
+    corners = getentarray( "minimap_corner", "targetname" );
+    foreach ( c in corners )
+        br_log( "map;corner;" + c.origin );
+    br_log( "map;northyaw;" + getnorthyaw() + ";aspect;" + getdvarfloat( "scr_RequiredMapAspectratio" ) + ";center;" + level.br_center + ";startradius;" + level.br_startradius );
+    foreach ( s in level.br_spawnorigins )
+        br_log( "map;spawn;" + s );
+    foreach ( p in level.br_lootpoints )
+        br_log( "map;loot;" + p );
+    br_dumpwalk();
+
+    // A path to any of these is enough
+    refs = br_farspawns( 4 );
+    nodes = getallnodes();
+    paths = 0;
+    done = 0;
+    foreach ( n in nodes )
+    {
+        if ( n.type != "Path" )
+            continue;
+        paths++;
+        g = br_nodeground( n );
+        if ( isdefined( g ) )
+            br_log( "map;deploy;" + g + br_dumpchecks( g, refs ) );
+        if ( paths % 15 == 0 )
+            wait 0.05;
+    }
+    br_log( "map;nodes;" + nodes.size + ";path;" + paths );
+
+    // Loot appears up to 700 units from a spawn, plus 150 on each axis
+    r = level.br_startradius;
+    for ( x = 0 - r; x <= r; x = x + 64 )
+    {
+        for ( y = 0 - r; y <= r; y = y + 64 )
+        {
+            p = level.br_center + ( x, y, 0 );
+            near = 0;
+            foreach ( s in level.br_spawnorigins )
+            {
+                if ( distance2d( s, p ) < 920 )
+                {
+                    near = 1;
+                    break;
+                }
+            }
+            if ( !near )
+                continue;
+            g = br_reachablepos( p );
+            if ( isdefined( g ) )
+                br_log( "map;lootarea;" + g + br_dumpchecks( g, refs ) );
+            done++;
+            if ( done % 15 == 0 )
+                wait 0.05;
+        }
+    }
+    br_log( "map;done" );
+}
+
+br_dumpchecks( pos, refs )
+{
+    to = 0;
+    from = 0;
+    foreach ( r in refs )
+    {
+        if ( !to && findpath( pos, r, undefined, 0, 1 ) )
+            to = 1;
+        if ( !from && findpath( r, pos, undefined, 0, 1 ) )
+            from = 1;
+    }
+    return ";to=" + to + ";from=" + from + ";walk=" + br_dumpwalked( pos );
+}
+
+br_dumpcell( x, y, z )
+{
+    return x + "_" + y + "_" + z;
+}
+
+// Walks over the whole map from its spawns with the player's hull, 48 units at a
+// time: steps, jumps and falls. It does not climb ladders or mantle.
+br_dumpwalk()
+{
+    level.br_walkcells = [];
+    queue = [];
+    foreach ( s in level.br_spawnorigins )
+        queue[queue.size] = playerphysicstrace( s + ( 0, 0, 20 ), s - ( 0, 0, 60 ) );
+    dirs = [];
+    dirs[0] = ( 48, 0, 0 );
+    dirs[1] = ( -48, 0, 0 );
+    dirs[2] = ( 0, 48, 0 );
+    dirs[3] = ( 0, -48, 0 );
+    if ( !isdefined( level.br_testent ) )
+        br_groundpos( level.br_spawnorigins[0] );
+    // Own end counter: queue.size goes down when a used entry is cleared
+    head = 0;
+    tail = queue.size;
+    cells = 0;
+    while ( head < tail && cells < 16000 )
+    {
+        p = queue[head];
+        queue[head] = undefined;
+        head++;
+        key = br_dumpcell( int( ( p[0] + 30000 ) / 48 ), int( ( p[1] + 30000 ) / 48 ), int( ( p[2] + 30000 ) / 48 ) );
+        if ( isdefined( level.br_walkcells[key] ) )
+            continue;
+        level.br_walkcells[key] = p;
+        cells++;
+        foreach ( d in dirs )
+        {
+            land = br_dumpstep( p, p + d );
+            if ( !isdefined( land ) )
+                continue;
+            key = br_dumpcell( int( ( land[0] + 30000 ) / 48 ), int( ( land[1] + 30000 ) / 48 ), int( ( land[2] + 30000 ) / 48 ) );
+            if ( !isdefined( level.br_walkcells[key] ) )
+            {
+                queue[tail] = land;
+                tail++;
+            }
+        }
+        if ( cells % 40 == 0 )
+            wait 0.05;
+    }
+    br_log( "map;walkcells;" + cells + ";left;" + ( tail - head ) );
+}
+
+// One step from p to q. Returns where the player ends up, undefined if blocked.
+br_dumpstep( p, q )
+{
+    foreach ( h in strtok( "18 40", " " ) )
+    {
+        up = ( 0, 0, int( h ) );
+        if ( distance( playerphysicstrace( p + up, q + up ), q + up ) > 1 )
+            continue;
+        land = playerphysicstrace( q + up, q - ( 0, 0, 400 ) );
+        if ( land[2] < q[2] - 398 )
+            return undefined;
+        level.br_testent.origin = land + ( 0, 0, 20 );
+        foreach ( t in level.br_hurttriggers )
+        {
+            if ( level.br_testent istouching( t ) )
+                return undefined;
+        }
+        return land;
+    }
+    return undefined;
+}
+
+// Was the place reached by br_dumpwalk? Being close is not enough (the other side
+// of a wall): one step from a reached spot must lead to it.
+br_dumpwalked( pos )
+{
+    x = int( ( pos[0] + 30000 ) / 48 );
+    y = int( ( pos[1] + 30000 ) / 48 );
+    z = int( ( pos[2] + 30000 ) / 48 );
+    for ( i = -1; i <= 1; i++ )
+    {
+        for ( j = -1; j <= 1; j++ )
+        {
+            for ( k = -1; k <= 1; k++ )
+            {
+                c = level.br_walkcells[br_dumpcell( x + i, y + j, z + k )];
+                if ( !isdefined( c ) )
+                    continue;
+                land = br_dumpstep( c, ( pos[0], pos[1], c[2] ) );
+                if ( isdefined( land ) && abs( land[2] - pos[2] ) < 30 )
+                    return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// =====================================================================
+//  DAMAGE (br_dmgtest)
+//  Measures the real damage of every weapon and throwable. Both bots are
+//  frozen and take no damage; every hit that reaches br_onplayerdamage is
+//  logged ("dmgtest;hit;..."), already scaled by distance and body part.
+//  Guns: magicbullet from known distances at known body parts of bot B.
+//  Melee and throwables: bot A uses them for real. br_dmgtestapply lets a few
+//  shots through to compare the logged damage with the health lost.
+//  Ends with "BR;endgame;dmgtest" (compile_test.ps1 stops there).
+// =====================================================================
+br_dmgtest()
+{
+    wait 3;
+    bots = [];
+    foreach ( p in level.br_alive )
+    {
+        if ( isdefined( p ) && isalive( p ) && p is_bot() )
+            bots[bots.size] = p;
+    }
+    if ( bots.size < 2 )
+    {
+        br_log( "dmgtest;skipped;bots=" + bots.size );
+        return;
+    }
+    foreach ( bot in bots )
+    {
+        bot freezecontrols( 1 );
+        bot.br_dmgtest = 1;
+    }
+    a = bots[0];
+    b = bots[1];
+    level.br_dmgtesta = a;
+
+    // A spot with a clear horizontal line of fire as long as possible
+    spot = undefined;
+    yaw = 0;
+    maxm = 0;
+    lens = strtok( "4200 3000 2000 1200", " " );
+    foreach ( l in lens )
+    {
+        len = int( l );
+        for ( i = 0; i < level.br_lootpoints.size && !isdefined( spot ); i++ )
+        {
+            c = level.br_lootpoints[i];
+            for ( y = 0; y < 360 && !isdefined( spot ); y = y + 15 )
+            {
+                dir = anglestoforward( ( 0, y, 0 ) );
+                // Nothing at all in the way: bullets lose damage through thin
+                // surfaces that bullettracepassed lets through
+                if ( br_dmgtestclear( c + ( 0, 0, 12 ), dir * len ) && br_dmgtestclear( c + ( 0, 0, 48 ), dir * len ) && br_dmgtestclear( c + ( 0, 0, 70 ), dir * len ) )
+                {
+                    spot = c;
+                    yaw = y;
+                }
+            }
+        }
+        if ( isdefined( spot ) )
+        {
+            br_log( "dmgtest;spot;" + spot + ";yaw=" + yaw + ";clear=" + ( len * 0.0254 ) + "m" );
+            maxm = len * 0.0254;
+            break;
+        }
+    }
+    if ( !isdefined( spot ) )
+    {
+        br_log( "dmgtest;no spot" );
+        return;
+    }
+    dir = anglestoforward( ( 0, yaw, 0 ) );
+    b setorigin( spot );
+    // B looks away from the shooter: from the front its arms cover the chest
+    b setplayerangles( ( 0, yaw + 180, 0 ) );
+    a setorigin( spot + dir * 200 + ( 0, 0, 8 ) );
+    wait 1;
+
+    // --- Guns: torso at every distance, every body part at 5 and 40 m ---
+    dists = strtok( "1 3 5 8 10 13 15 18 20 23 25 28 30 35 40 45 50 60 75 90 105", " " );
+    // tag:height offset (the head tag sits low: aim above it too)
+    tags = strtok( "j_head:0 j_head:3 j_head:6 j_neck:0 j_spine4:0 j_spinelower:0 j_shoulder_le:0 j_elbow_le:0 j_hip_le:0 j_knee_le:0 j_ankle_le:0", " " );
+    guns = [];
+    foreach ( base in level.br_weaponlist )
+        guns[guns.size] = base;
+    variants = strtok( "mp7_mp hk416_mp scar_mp mk48_mp dsr50_mp svu_mp 870mcs_mp ksg_mp fiveseven_mp", " " );
+    atts = strtok( "silencer extbarrel fmj", " " );
+    foreach ( base in variants )
+    {
+        foreach ( att in atts )
+        {
+            if ( br_dmgtestallowed( base, att ) )
+                guns[guns.size] = base + "+" + att;
+        }
+    }
+    br_log( "dmgtest;guns;" + guns.size );
+    // Legendary everything: the log shows the rarity bonus of each hit
+    foreach ( w in guns )
+        a.br_rarity[w] = 4;
+    foreach ( w in guns )
+    {
+        foreach ( d in dists )
+        {
+            if ( int( d ) <= maxm )
+                br_dmgtestfire( a, b, w, "j_spine4", int( d ), dir );
+        }
+        foreach ( tag in tags )
+        {
+            br_dmgtestfire( a, b, w, tag, 5, dir );
+            br_dmgtestfire( a, b, w, tag, 40, dir );
+        }
+        br_log( "dmgtest;gunend;" + w );
+    }
+
+    // --- Which distance counts: where the bullet starts or where the shooter is ---
+    foreach ( w in strtok( "fiveseven_mp mp7_mp scar_mp", " " ) )
+    {
+        br_dmgtestfire( a, b, w, "j_spine4", 5, dir, 60 );
+        br_dmgtestfire( a, b, w, "j_spine4", 60, dir, 5 );
+        br_dmgtestfire( a, b, w, "j_spine4", 5, dir );
+        br_dmgtestfire( a, b, w, "j_spine4", 60, dir );
+    }
+
+    // --- Logged damage against health actually lost ---
+    b.br_dmgtestapply = 1;
+    applies = strtok( "mp7_mp:j_spine4:3 fiveseven_mp:j_spine4:3 scar_mp:j_knee_le:10 870mcs_mp:j_spine4:20", " " );
+    foreach ( s in applies )
+    {
+        parts = strtok( s, ":" );
+        b.health = b.maxhealth;
+        before = b.health;
+        br_dmgtestfire( a, b, parts[0], parts[1], int( parts[2] ), dir );
+        wait 0.3;
+        br_log( "dmgtest;apply;" + s + ";before=" + before + ";after=" + b.health + ";max=" + b.maxhealth );
+        b.health = b.maxhealth;
+    }
+    b.br_dmgtestapply = undefined;
+
+    // --- Melee: bot A hits B from 40 units with each weapon in hand ---
+    melee = strtok( "knife_mp mp7_mp fiveseven_mp ksg_mp dsr50_mp mk48_mp", " " );
+    foreach ( base in strtok( "fiveseven_mp mp7_mp", " " ) )
+    {
+        if ( br_dmgtestallowed( base, "tacknife" ) )
+            melee[melee.size] = base + "+tacknife";
+    }
+    foreach ( w in melee )
+    {
+        for ( n = 0; n < 2; n++ )
+            br_dmgtestmelee( a, b, dir, w );
+    }
+
+    // --- Throwables dropped at known distances (magicgrenade) ---
+    magic = strtok( "frag_grenade_mp:5 sticky_grenade_mp:3.5 concussion_grenade_mp:2.5 flash_grenade_mp:2.5", " " );
+    gdists = strtok( "0.5 1.5 3 4.5 6 8", " " );
+    foreach ( s in magic )
+    {
+        parts = strtok( s, ":" );
+        foreach ( d in gdists )
+        {
+            level.br_dmgtestshot = parts[0] + ";" + d + ";magic";
+            br_log( "dmgtest;shot;" + level.br_dmgtestshot );
+            a setorigin( spot + dir * 400 + ( 0, 0, 8 ) );
+            a magicgrenade( parts[0], spot + dir * ( float( d ) / 0.0254 ) + ( 0, 0, 6 ), ( 0, 0, 0 ) );
+            wait float( parts[1] );
+        }
+    }
+
+    // --- Throwables used for real by bot A (lethal = button 1, tactical = 2) ---
+    thrown = strtok( "satchel_charge_mp:1 claymore_mp:1 bouncingbetty_mp:1 hatchet_mp:1 proximity_grenade_mp:2 frag_grenade_mp:1", " " );
+    foreach ( s in thrown )
+    {
+        parts = strtok( s, ":" );
+        foreach ( d in strtok( "3 6", " " ) )
+            br_dmgtestthrow( a, b, dir, spot, parts[0], int( d ), int( parts[1] ) );
+    }
+
+    level.br_dmgtestshot = undefined;
+    br_log( "dmgtest;done" );
+    wait 1;
+    br_log( "endgame;dmgtest" );
+}
+
+br_dmgtestallowed( base, att )
+{
+    if ( !isdefined( level.br_allowedatt[base] ) )
+        return 0;
+    foreach ( x in level.br_allowedatt[base] )
+    {
+        if ( x == att )
+            return 1;
+    }
+    return 0;
+}
+
+br_dmgtestclear( start, delta )
+{
+    tr = bullettrace( start, start + delta, 0, undefined );
+    return tr["fraction"] == 1;
+}
+
+br_dmgtestfire( a, b, w, tag, d, dir, ad )
+{
+    parts = strtok( tag, ":" );
+    target = b gettagorigin( parts[0] );
+    if ( parts.size > 1 )
+        target = target + ( 0, 0, int( parts[1] ) );
+    start = target + dir * ( d / 0.0254 );
+    level.br_dmgtestshot = w + ";" + d + ";" + tag;
+    // The shooter stands 1.5 m to the side of where the bullet starts (damage
+    // falloff may use its position), never in the line of fire: its body there
+    // from the previous shot took damage off the bullet (penetration).
+    // ad: put the shooter at another distance (to tell which one counts)
+    if ( !isdefined( ad ) )
+        ad = d;
+    else
+        level.br_dmgtestshot = level.br_dmgtestshot + ";shooter=" + ad;
+    br_log( "dmgtest;shot;" + level.br_dmgtestshot );
+    side = anglestoright( vectortoangles( dir ) ) * 60;
+    eye = a geteye();
+    a setorigin( target + dir * ( ad / 0.0254 ) + side - ( 0, 0, eye[2] - a.origin[2] ) );
+    magicbullet( w, start, target, a );
+    wait 0.1;
+}
+
+br_dmgtestmelee( a, b, dir, w )
+{
+    a setorigin( b.origin + dir * 40 );
+    a giveweapon( w );
+    a switchtoweapon( w );
+    wait 1.5;
+    a setplayerangles( vectortoangles( b.origin + ( 0, 0, 40 ) - a geteye() ) );
+    level.br_dmgtestshot = "melee;" + w + ";cur=" + a getcurrentweapon();
+    br_log( "dmgtest;shot;" + level.br_dmgtestshot );
+    a freezecontrols( 0 );
+    a pressmelee();
+    wait 1;
+    a freezecontrols( 1 );
+    if ( w != "knife_mp" )
+        a takeweapon( w );
+}
+
+br_dmgtestthrow( a, b, dir, spot, w, d, button )
+{
+    a setorigin( spot + dir * ( d / 0.0254 ) + ( 0, 0, 8 ) );
+    a br_givethrowable( w, 2 );
+    wait 0.5;
+    a setplayerangles( vectortoangles( b.origin + ( 0, 0, 30 ) - a geteye() ) );
+    a.br_dmgtestlast = undefined;
+    a thread br_dmgtestcatch();
+    level.br_dmgtestshot = w + ";" + d + ";throw";
+    br_log( "dmgtest;shot;" + level.br_dmgtestshot );
+    a freezecontrols( 0 );
+    a pressattackbutton( button );
+    wait 2;
+    a freezecontrols( 1 );
+    // A walks away so its own explosives (C4) do not hit it
+    a setorigin( spot + dir * 600 + ( 0, 0, 8 ) );
+    wait 1;
+    // C4 needs its owner; claymore, Betty and shock only go off when the enemy
+    // moves (velocity > 3) and B stands still: set them off by hand
+    if ( w == "satchel_charge_mp" || w == "claymore_mp" || w == "bouncingbetty_mp" || w == "proximity_grenade_mp" )
+    {
+        if ( !isdefined( a.br_dmgtestlast ) )
+            a.br_dmgtestlast = br_dmgtestnearestgrenade( b.origin );
+        if ( isdefined( a.br_dmgtestlast ) )
+        {
+            br_log( "dmgtest;detonate;" + w + ";dist=" + int( distance( a.br_dmgtestlast.origin, b.origin ) * 2.54 ) / 100.0 );
+            a.br_dmgtestlast detonate( a );
+        }
+    }
+    wait 4;
+    a notify( "br_dmgtestcatch" );
+    br_log( "dmgtest;thrown;" + w + ";" + d + ";fired=" + isdefined( a.br_dmgtestlast ) );
+}
+
+br_dmgtestnearestgrenade( pos )
+{
+    best = undefined;
+    foreach ( g in getentarray( "grenade", "classname" ) )
+    {
+        if ( distance( g.origin, pos ) < 400 && ( !isdefined( best ) || distance( g.origin, pos ) < distance( best.origin, pos ) ) )
+            best = g;
+    }
+    return best;
+}
+
+br_dmgtestcatch()
+{
+    self endon( "br_dmgtestcatch" );
+    self waittill( "grenade_fire", ent, name );
+    self.br_dmgtestlast = ent;
+}
+
+// Called by br_onplayerdamage for the test bots: log the hit, take no damage
+// (unless br_dmgtestapply and it does not kill)
+br_dmgtestrecord( einflictor, eattacker, idamage, smeansofdeath, sweapon, shitloc )
+{
+    dist = "?";
+    if ( isdefined( einflictor ) && isdefined( einflictor.origin ) && einflictor != eattacker )
+        dist = int( distance( einflictor.origin, self.origin ) * 2.54 ) / 100.0;
+    shot = "none";
+    if ( isdefined( level.br_dmgtestshot ) )
+        shot = level.br_dmgtestshot;
+    who = "b";
+    if ( isdefined( level.br_dmgtesta ) && self == level.br_dmgtesta )
+        who = "a";
+    if ( isdefined( eattacker ) && eattacker == self )
+        who = who + "_self";
+    att = "?";
+    if ( isdefined( eattacker ) && isdefined( eattacker.origin ) )
+        att = int( distance( eattacker.origin, self.origin ) * 2.54 ) / 100.0;
+    // What the reduction and the rarity bonus make of this hit
+    red = self br_reducedamage( einflictor, idamage, smeansofdeath, sweapon );
+    rar = 0;
+    if ( isdefined( eattacker ) && isplayer( eattacker ) && smeansofdeath != "MOD_MELEE" && isdefined( eattacker.br_rarity[sweapon] ) )
+        rar = self br_raritybonus( eattacker, sweapon );
+    br_log( "dmgtest;hit;" + shot + ";att=" + att + ";w=" + sweapon + ";mod=" + smeansofdeath + ";loc=" + shitloc + ";dmg=" + idamage + ";infl=" + dist + ";who=" + who + ";hp=" + self.health + ";red=" + red + ";rar=" + rar );
+    if ( isdefined( self.br_dmgtestapply ) && idamage < self.health )
+        return idamage;
+    return 0;
+}

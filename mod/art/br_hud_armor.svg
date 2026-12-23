@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <!-- Player panel, armor: shield -->
+  <path fill="#888" d="M18 8H82A10 10 0 0 1 90 12V42C66.6 92.7 52 94 50 94S33.4 92.7 10 42V12A10 10 0 0 1 18 8Z"/>
+</svg>

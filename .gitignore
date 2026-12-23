@@ -1,0 +1,31 @@
+# Built files (they go in the releases, not in the repository)
+/dist/
+/logs/
+/mod/zone_out/
+/tools/fastdl/
+
+# OpenAssetTools: download it, see README.md
+/tools/oat/
+
+# Settings of this PC
+/tools/local.ps1
+
+# Private notes and tools
+/internal/
+/CLAUDE.md
+/.claude/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs, keys, editors and Windows
+*.log
+*.asc
+*.gpg
+.vscode/
+.idea/
+Thumbs.db
+[Dd]esktop.ini

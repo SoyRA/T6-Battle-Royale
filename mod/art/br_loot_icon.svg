@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <!-- Loot world icon: the game ignores the alpha of a world icon, so it is in the image -->
+  <radialGradient id="g">
+    <stop offset="0.65" stop-color="#888" stop-opacity="0.6"/>
+    <stop offset="1" stop-color="#888" stop-opacity="0"/>
+  </radialGradient>
+  <circle fill="url(#g)" cx="50" cy="50" r="40"/>
+</svg>

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <!-- Map, the zone: solid with a round hole, the safe zone -->
+  <path fill="#888" fill-rule="evenodd" d="M0 0H256V256H0Z M0 128a128 128 0 1 0 256 0a128 128 0 1 0-256 0Z"/>
+</svg>

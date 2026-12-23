@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <!-- Alert, important: disc with a "!" cut out -->
+  <path fill="#888" fill-rule="evenodd" d="M6 50a44 44 0 1 0 88 0a44 44 0 1 0-88 0Z M44 24h12v34H44Z M43.5 72a6.5 6.5 0 1 0 13 0a6.5 6.5 0 1 0-13 0Z"/>
+</svg>

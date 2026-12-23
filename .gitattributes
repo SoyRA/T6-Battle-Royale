@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.iwi binary
+*.png binary
+*.jpg binary

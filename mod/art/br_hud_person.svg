@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <!-- Head and shoulders -->
+  <circle fill="#888" cx="50" cy="30" r="19"/>
+  <path fill="#888" d="M12 94a38 38 0 0 1 76 0Z"/>
+</svg>

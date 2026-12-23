@@ -1,0 +1,134 @@
+// =====================================================================
+//  Battle Royale T6 - Supply drop
+//  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
+// =====================================================================
+#include common_scripts\utility;
+#include maps\mp\_utility;
+#include maps\mp\gametypes\_hud_util;
+#include scripts\mp\_br;
+#include scripts\mp\br\br_data;
+#include scripts\mp\br\br_map;
+#include scripts\mp\br\br_flow;
+#include scripts\mp\br\br_damage;
+#include scripts\mp\br\br_storm;
+#include scripts\mp\br\br_loot;
+#include scripts\mp\br\br_pickup;
+#include scripts\mp\br\br_inventory;
+#include scripts\mp\br\br_hud;
+#include scripts\mp\br\br_bots;
+#include scripts\mp\br\br_lang;
+#include scripts\mp\br\br_rules;
+#include scripts\mp\br\br_debug;
+#include scripts\mp\br\br_tests;
+
+// =====================================================================
+//  AIRDROP
+// =====================================================================
+// at: optional drop point (chat command "airdrop here", br_debug.gsc)
+br_airdrop( at )
+{
+    level endon( "game_ended" );
+    br_dialogall( "kls_supply_used" );
+    br_alertall( "info", "alert_supply" );
+
+    ground = at;
+    for ( t = 0; t < 20 && !isdefined( ground ); t++ )
+    {
+        ang = randomint( 360 );
+        off = anglestoforward( ( 0, ang, 0 ) ) * randomfloat( level.br_stormradius * 0.8 );
+        // Walkable ground (bot navigation nodes nearby): plain ground traces
+        // also accept roofs and areas outside the playable map
+        ground = br_walkablepos( level.br_stormcenter + ( off[0], off[1], 0 ) );
+    }
+    if ( !isdefined( ground ) )
+    {
+        br_log( "airdrop;no ground found" );
+        return;
+    }
+    br_log( "airdrop;" + ground );
+
+    // Spawn flag 1 makes it solid, like the game's own crates (_supplydrop.gsc)
+    crate = spawn( "script_model", ground + ( 0, 0, 2500 ), 1 );
+    crate setmodel( "t6_wpn_supply_drop_ally" );
+    crate.angles = ( 0, randomint( 360 ), 0 );
+    // The model's origin is not at its bottom, so moving it to the ground point
+    // would sink it. Land it with its bottom on the floor under the drop point.
+    bottom = crate getpointinbounds( 0, 0, -1 );
+    lift = crate.origin[2] - bottom[2];
+    trace = bullettrace( ground + ( 0, 0, 40 ), ground - ( 0, 0, 8000 ), 0, crate );
+    if ( trace["fraction"] >= 1 )
+    {
+        // Nothing under the point (e.g. "airdrop here" while still in the air)
+        br_log( "airdrop;no floor under " + ground );
+        crate delete();
+        return;
+    }
+    floor = trace["position"];
+    ground = floor + ( 0, 0, lift );
+    br_log( "airdrop;lift=" + lift + ";floor=" + floor );
+    crate playloopsound( "veh_supply_drop" );
+    crate moveto( ground, 5, 1, 0.5 );
+    objid = maps\mp\gametypes\_gameobjects::getnextobjid();
+    objective_add( objid, "active", ground );
+    objective_icon( objid, "compass_supply_drop_green" );
+    wait 5;
+    crate stoploopsound();
+    crate playsound( "phy_impact_supply" );
+    playfx( level.br_fx["impact"], ground );
+    radiusdamage( ground + ( 0, 0, 20 ), 64, 500, 500 );
+
+    crate.br_type = "crate";
+    crate.br_floor = floor;     // the loot goes on the floor, not at the crate's center
+    crate.br_namekey = "crate_name";
+    crate.br_objid = objid;
+    level.br_items[level.br_items.size] = crate;
+}
+
+br_opencrate( crate )
+{
+    self endon( "disconnect" );
+    if ( isdefined( crate.br_opening ) )
+        return;
+    crate.br_opening = 1;
+    bar = self createprimaryprogressbar();
+    bar updatebar( 0, 1 / 3 );
+    self disableweapons();
+    ok = 1;
+    for ( t = 0; t < 30; t++ )
+    {
+        wait 0.1;
+        if ( !isdefined( crate ) || !isalive( self ) || !self usebuttonpressed() || distance( self.origin, crate.origin ) > 110 )
+        {
+            ok = 0;
+            break;
+        }
+    }
+    bar destroyelem();
+    self enableweapons();
+    if ( !isdefined( crate ) )
+        return;
+    crate.br_opening = undefined;
+    if ( !ok )
+        return;
+
+    origin = crate.br_floor;
+    br_deleteitem( crate );
+    playfx( level.br_fx["impact"], origin );
+    br_spawnarmoritem( origin, 100 );
+    br_spawnhealthitem( br_cratefloor( origin, ( 40, 0, 0 ) ) );
+    base = undefined;
+    while ( !isdefined( base ) || level.br_weapons[base].tier == 0 )
+        base = level.br_weaponlist[randomint( level.br_weaponlist.size )];
+    br_spawnweaponitem( br_cratefloor( origin, ( 0, 40, 0 ) ), base, 4, weaponclipsize( base ), weaponclipsize( base ) * 2 );
+}
+
+// Floor at floor + off (the ground next to the crate can be higher or lower);
+// the crate's own floor if there is none close
+br_cratefloor( floor, off )
+{
+    p = floor + off;
+    trace = bullettrace( p + ( 0, 0, 30 ), p - ( 0, 0, 60 ), 0, undefined );
+    if ( trace["fraction"] >= 1 )
+        return floor;
+    return trace["position"];
+}

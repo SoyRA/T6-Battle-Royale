@@ -1,0 +1,57 @@
+>game,T6
+>name,mod
+
+// Client side of the Battle Royale mod (mods/mp_br/mod.ff).
+// Built by tools\build_mod.ps1 with OpenAssetTools. Clients download it from the server.
+//  - no localize assets here: they stop the game (CGAME_UNKNOWN);
+//  - images (.iwi) also go in mp_br.iwd under images/, OAT does not embed the pixels.
+//    They are made from the SVG files in mod/art;
+//  - 3D world icons need an effect technique set (the one of objpoint_default);
+//    2D HUD/LUI images need trivial_9z33feqw (the one of the hud_ materials).
+
+// Loot world icons (br_hud.gsc): soft white disc with the transparency baked in
+// (the game ignores a waypoint's alpha), tinted per item with the hudelem color.
+material,br_loot_icon
+
+// HUD icons drawn by LUI (white, tinted with setRGB). 2D technique set.
+material,br_hud_warn
+material,br_hud_person
+material,br_hud_armor
+material,br_hud_health
+material,br_hud_medkit
+material,br_hud_mouse
+material,br_hud_mousel
+material,br_hud_mouser
+material,br_hud_info
+material,br_hud_bang
+
+// The zone on the minimap and on the ESC map (br_zonemap.lua). A square with a
+// round hole (the safe zone) and circle lines for the next circle in 4 widths.
+material,br_zone_hole
+material,br_zone_ring1
+material,br_zone_ring2
+material,br_zone_ring3
+material,br_zone_ring4
+
+// No red dot on the minimap when an enemy fires without a suppressor. The engine
+// draws that dot (the "sound ping") with compassping_enemyfiring and no script or
+// dvar can stop it short of hardcore mode. Our own material with that name, on a
+// fully transparent image (br_blank), replaces it.
+material,compassping_enemyfiring
+
+// LUI HUD. The game's hud.lua requires T6.HUD.gametypes.oic and then
+// builds LUI.createMenu["gametype_" .. g_gametype] if it exists. Our oic.lua only
+// loads brhud.lua, which defines gametype_dm: a new HUD element, no game file copied.
+// brhud.lua requires the modules in hud/br: list each one here too.
+// Only clients on this mod load it (mods/mp_br), and the mode is dm only.
+rawfile,ui_mp/t6/hud/gametypes/oic.lua
+rawfile,ui_mp/t6/hud/brhud.lua
+rawfile,ui_mp/t6/hud/br/br_data.lua
+rawfile,ui_mp/t6/hud/br/br_draw.lua
+rawfile,ui_mp/t6/hud/br/br_zonepanel.lua
+rawfile,ui_mp/t6/hud/br/br_player.lua
+rawfile,ui_mp/t6/hud/br/br_inventory.lua
+rawfile,ui_mp/t6/hud/br/br_gamehud.lua
+rawfile,ui_mp/t6/hud/br/br_visibility.lua
+rawfile,ui_mp/t6/hud/br/br_zonemap.lua
+rawfile,ui_mp/t6/hud/br/br_alert.lua

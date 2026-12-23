@@ -1,0 +1,141 @@
+// =====================================================================
+//  Battle Royale T6 - Debug: chat commands (br_debug 1)
+//  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
+// =====================================================================
+#include common_scripts\utility;
+#include maps\mp\_utility;
+#include maps\mp\gametypes\_hud_util;
+#include scripts\mp\_br;
+#include scripts\mp\br\br_data;
+#include scripts\mp\br\br_map;
+#include scripts\mp\br\br_flow;
+#include scripts\mp\br\br_damage;
+#include scripts\mp\br\br_storm;
+#include scripts\mp\br\br_loot;
+#include scripts\mp\br\br_pickup;
+#include scripts\mp\br\br_inventory;
+#include scripts\mp\br\br_airdrop;
+#include scripts\mp\br\br_hud;
+#include scripts\mp\br\br_bots;
+#include scripts\mp\br\br_lang;
+#include scripts\mp\br\br_rules;
+#include scripts\mp\br\br_tests;
+
+// =====================================================================
+//  CHAT COMMANDS (only with br_debug 1; uses Plutonium's "say" notify)
+//    pos                      your position and angles (screen and log)
+//    drop [weapon or grenade] that item in front of you; without a name, random loot
+//    duptest [weapon]         the same weapon in the 5 rarities, in a row
+//    airdrop [here]           a supply drop in the zone, or 150 units ahead of you
+//    start                    ends the deploy countdown
+//    nextmap                  loads the next map of the rotation
+//    alert supply|zone|left3|left2    shows that alert to everybody
+//    stormkill                kills you with storm damage
+//    iconsize [n], iconheight [n]     item markers, live
+//  To add bots, Plutonium has its own console command: spawnbot [n]
+// =====================================================================
+br_chatcommands()
+{
+    if ( !level.br_debug )
+        return;
+    for ( ;; )
+    {
+        level waittill( "say", message, player );
+        // On a dedicated server nobody is host, so anyone can use them there
+        if ( !isdefined( player ) || ( !player ishost() && !issubstr( getdvar( "dedicated" ), "dedicated" ) ) )
+            continue;
+        args = strtok( message, " " );
+        if ( args.size == 0 )
+            continue;
+        switch ( args[0] )
+        {
+            case "pos":
+                player iprintln( "pos " + player.origin + " ang " + player getplayerangles() );
+                br_log( "pos;" + getdvar( "mapname" ) + ";" + player.origin + ";" + player getplayerangles() );
+                break;
+            case "drop":
+                if ( args.size > 1 && isdefined( level.br_weapons[args[1]] ) )
+                    br_spawnweaponitem( player.origin + anglestoforward( player getplayerangles() ) * 60, args[1], 4, weaponclipsize( args[1] ), 60 );
+                // "drop hatchet_mp", "drop willy_pete_mp"...: a lethal or tactical
+                else if ( args.size > 1 && ( isdefined( level.br_lethals[args[1]] ) || isdefined( level.br_tacticals[args[1]] ) ) )
+                    br_spawnthrowableitem( player.origin + anglestoforward( player getplayerangles() ) * 60, args[1], 2 );
+                else
+                    br_spawnrandomloot( player.origin + anglestoforward( player getplayerangles() ) * 60 );
+                break;
+            // Common on the left, legendary on the right, plus another weapon at
+            // the front: to test picking up a weapon you already carry
+            case "duptest":
+                w = "dsr50_mp";
+                if ( args.size > 1 && isdefined( level.br_weapons[args[1]] ) )
+                    w = args[1];
+                ang = player getplayerangles();
+                fwd = anglestoforward( ( 0, ang[1], 0 ) );
+                right = anglestoright( ( 0, ang[1], 0 ) );
+                for ( r = 0; r < 5; r++ )
+                    br_spawnweaponitem( player.origin + fwd * 80 + right * ( ( r - 2 ) * 40 ), w, r, weaponclipsize( w ), 30 );
+                other = "hamr_mp";
+                if ( w == other )
+                    other = "dsr50_mp";
+                br_spawnweaponitem( player.origin + fwd * 140, other, 2, weaponclipsize( other ), 30 );
+                break;
+            case "iconheight":
+                if ( args.size > 1 )
+                    level.br_iconheight = int( args[1] );
+                player iprintln( "iconheight " + level.br_iconheight );
+                br_log( "iconheight;" + level.br_iconheight );
+                break;
+            case "iconsize":
+                if ( args.size > 1 )
+                {
+                    level.br_iconsize = int( args[1] );
+                    foreach ( p in level.players )
+                    {
+                        if ( isdefined( p.br_itemicons ) )
+                        {
+                            foreach ( icon in p.br_itemicons )
+                            {
+                                // setshader() turns the waypoint off, so set it again
+                                icon setshader( "br_loot_icon", level.br_iconsize, level.br_iconsize );
+                                icon setwaypoint( 1 );
+                            }
+                        }
+                    }
+                }
+                player iprintln( "iconsize " + level.br_iconsize );
+                br_log( "iconsize;" + level.br_iconsize );
+                break;
+            case "airdrop":
+                if ( args.size > 1 && args[1] == "here" )
+                    level thread br_airdrop( player.origin + anglestoforward( ( 0, player getplayerangles()[1], 0 ) ) * 150 );
+                else
+                    level thread br_airdrop();
+                break;
+            case "alert":
+                key = "supply";
+                if ( args.size > 1 )
+                    key = args[1];
+                sev = "bang";
+                if ( key == "supply" )
+                    sev = "info";
+                else if ( key == "zone" )
+                    sev = "warn";
+                br_alertall( sev, "alert_" + key );
+                break;
+            case "stormkill":
+                br_log( "stormkill;" + player.name );
+                player.br_stormdamage = 1;
+                player.br_lastdmgstorm = gettime();
+                player br_stormhit( 1000 );
+                if ( isdefined( player ) )
+                    player.br_stormdamage = undefined;
+                break;
+            case "start":
+                level.br_forcestart = 1;
+                break;
+            case "nextmap":
+                br_log( "nextmap;" + player.name );
+                exitlevel( 0 );
+                break;
+        }
+    }
+}
