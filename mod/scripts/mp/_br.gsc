@@ -207,7 +207,7 @@ br_loginit()
     if ( getdvar( "fs_game" ) != "" )
         br_log( "mod;fs_game=" + getdvar( "fs_game" ) + ";sv_wwwBaseURL=" + getdvar( "sv_wwwBaseURL" ) );
     br_log( "lang;" + level.br_lang + ";" + br_t( "zone_closing" ) + ";" + br_tf( "died_in_zone", "X", 3 ) );
-    br_log( "init OK; map=" + getdvar( "mapname" ) + "; lootpoints=" + level.br_lootpoints.size );
+    br_log( "init OK; map=" + getdvar( "mapname" ) );
 }
 
 // =====================================================================

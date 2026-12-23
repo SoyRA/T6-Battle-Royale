@@ -486,6 +486,12 @@ br_hazardtest()
 //   walk      the place was reached by br_dumpwalk, which does not use the nodes
 br_dumpmap()
 {
+    while ( !isdefined( level.br_lootready ) )
+        wait 0.05;
+    // The items would stop the traces that look for the ground
+    foreach ( item in level.br_items )
+        item delete();
+    level.br_items = [];
     corners = getentarray( "minimap_corner", "targetname" );
     foreach ( c in corners )
         br_log( "map;corner;" + c.origin );
@@ -514,33 +520,48 @@ br_dumpmap()
     }
     br_log( "map;nodes;" + nodes.size + ";path;" + paths );
 
-    // Loot appears up to 700 units from a spawn, plus 150 on each axis
-    r = level.br_startradius;
-    for ( x = 0 - r; x <= r; x = x + 64 )
+    // Loot appears up to 150 units from a node on each axis (br_spawnrandomloot),
+    // on the node's floor
+    cells = [];
+    done = 0;
+    foreach ( n in nodes )
     {
-        for ( y = 0 - r; y <= r; y = y + 64 )
+        if ( n.type != "Path" || !br_nodeconnected( n ) )
+            continue;
+        g = br_floorpos( n.origin );
+        if ( !isdefined( g ) )
         {
-            p = level.br_center + ( x, y, 0 );
-            near = 0;
-            foreach ( s in level.br_spawnorigins )
+            br_log( "map;badnode;" + n.origin + ";hazard=" + br_nearhazard( n.origin ) );
+            continue;
+        }
+        br_log( "map;node;" + g + ";roof=" + br_dumproof( g ) );
+        x0 = int( ( g[0] + 30000 ) / 64 );
+        y0 = int( ( g[1] + 30000 ) / 64 );
+        z0 = int( ( g[2] + 30000 ) / 64 );
+        for ( x = x0 - 2; x <= x0 + 2; x++ )
+        {
+            for ( y = y0 - 2; y <= y0 + 2; y++ )
             {
-                if ( distance2d( s, p ) < 920 )
-                {
-                    near = 1;
-                    break;
-                }
+                key = br_dumpcell( x, y, z0 );
+                if ( isdefined( cells[key] ) )
+                    continue;
+                cells[key] = 1;
+                p = br_reachablepos( ( x * 64 - 29968, y * 64 - 29968, g[2] ) );
+                if ( isdefined( p ) )
+                    br_log( "map;lootarea;" + p + br_dumpchecks( p, refs ) + ";roof=" + br_dumproof( p ) );
+                done++;
+                if ( done % 15 == 0 )
+                    wait 0.05;
             }
-            if ( !near )
-                continue;
-            g = br_reachablepos( p );
-            if ( isdefined( g ) )
-                br_log( "map;lootarea;" + g + br_dumpchecks( g, refs ) );
-            done++;
-            if ( done % 15 == 0 )
-                wait 0.05;
         }
     }
     br_log( "map;done" );
+}
+
+// Is there anything over the place?
+br_dumproof( pos )
+{
+    return !bullettracepassed( pos + ( 0, 0, 70 ), pos + ( 0, 0, 4000 ), 0, undefined );
 }
 
 br_dumpchecks( pos, refs )
@@ -575,8 +596,7 @@ br_dumpwalk()
     dirs[1] = ( -48, 0, 0 );
     dirs[2] = ( 0, 48, 0 );
     dirs[3] = ( 0, -48, 0 );
-    if ( !isdefined( level.br_testent ) )
-        br_groundpos( level.br_spawnorigins[0] );
+    br_inithazards();
     // Own end counter: queue.size goes down when a used entry is cleared
     head = 0;
     tail = queue.size;
@@ -612,7 +632,7 @@ br_dumpwalk()
 // One step from p to q. Returns where the player ends up, undefined if blocked.
 br_dumpstep( p, q )
 {
-    foreach ( h in strtok( "18 40", " " ) )
+    foreach ( h in strtok( "18 40 4", " " ) )
     {
         up = ( 0, 0, int( h ) );
         if ( distance( playerphysicstrace( p + up, q + up ), q + up ) > 1 )

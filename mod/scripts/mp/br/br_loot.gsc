@@ -27,6 +27,7 @@
 br_spawnallloot()
 {
     wait 0.1;
+    br_picklootpoints();
     points = array_randomize( level.br_lootpoints );
     count = level.br_lootcount;
     if ( count > points.size )
@@ -40,6 +41,7 @@ br_spawnallloot()
             wait 0.05;
     }
     br_log( "loot spawned; items=" + level.br_items.size + "; points=" + level.br_lootpoints.size );
+    level.br_lootready = 1;
 }
 
 br_spawnrandomloot( point )

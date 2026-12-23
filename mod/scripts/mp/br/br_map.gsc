@@ -38,7 +38,7 @@ br_initmapdata()
         foreach ( e in ents )
             points[points.size] = e.origin;
     }
-    level.br_lootpoints = points;
+    level.br_lootpoints = points;      // until br_picklootpoints() replaces them
     level.br_spawnorigins = points;    // only the map's spawns: safe ground to deploy on
 
     if ( isdefined( level.mapcenter ) )
@@ -72,35 +72,66 @@ br_initmapdata()
     level.br_startradius = maxdist * 1.15 + 400;
     level.br_traceheight = maxz + 2500;
     level.br_wallz = minz;
-
-    // Few spawns (e.g. 27 on Raid): add valid ground points near them
-    br_addextralootpoints( points );
 }
 
-br_addextralootpoints( spawns )
+// Picks br_lootcount places for loot among the bots' navigation nodes: they cover
+// every floor, so rooms and tunnels get loot like the open air does. The places are
+// random and spread out: each one is at least "gap" from the others, and the gap
+// shrinks when no node is that far from all of them. Takes several frames.
+br_picklootpoints()
 {
-    if ( spawns.size == 0 )
-        return;
-    wanted = level.br_lootcount - spawns.size;
-    tries = 0;
-    while ( wanted > 0 && tries < level.br_lootcount * 6 )
+    nodes = [];
+    near = [];      // distance from each node to the nearest place already picked
+    foreach ( n in getallnodes() )
     {
-        tries++;
-        base = spawns[randomint( spawns.size )];
-        ang = randomint( 360 );
-        off = anglestoforward( ( 0, ang, 0 ) ) * randomfloatrange( 250, 700 );
-        ground = br_reachablepos( base + ( off[0], off[1], 0 ) );
-        if ( !isdefined( ground ) )
+        if ( n.type != "Path" )
             continue;
-        // Avoid roofs/out-of-bounds areas: height close to the source spawn
-        if ( abs( ground[2] - base[2] ) > 300 )
-            continue;
-        level.br_lootpoints[level.br_lootpoints.size] = ground;
-        wanted--;
+        nodes[nodes.size] = n;
+        near[near.size] = 999999;
     }
+    picked = [];
+    gap = 1500;
+    work = 0;
+    while ( picked.size < level.br_lootcount && gap > 60 )
+    {
+        far = [];
+        for ( i = 0; i < nodes.size; i++ )
+        {
+            if ( near[i] >= gap )
+                far[far.size] = i;
+        }
+        work++;
+        if ( work % 4 == 0 )
+            wait 0.05;
+        if ( far.size == 0 )
+        {
+            gap = gap * 0.85;
+            continue;
+        }
+        k = far[randomint( far.size )];
+        pos = undefined;
+        if ( br_nodeconnected( nodes[k] ) )
+            pos = br_floorpos( nodes[k].origin );
+        if ( !isdefined( pos ) )
+        {
+            near[k] = -1;       // not a valid place: never again
+            continue;
+        }
+        picked[picked.size] = pos;
+        for ( i = 0; i < nodes.size; i++ )
+        {
+            // Another floor is another place, however close it is on the map
+            if ( abs( nodes[i].origin[2] - pos[2] ) < 96 )
+                near[i] = min( near[i], distance2d( nodes[i].origin, pos ) );
+        }
+    }
+    if ( picked.size > 0 )
+        level.br_lootpoints = picked;
+    br_log( "lootpoints;" + picked.size + ";nodes=" + nodes.size + ";gap=" + int( gap ) );
 }
 
-// Finds valid ground under (x,y). Returns undefined if there is none.
+// Finds valid ground under the open sky at (x,y): where a player can land.
+// Returns undefined if there is none.
 br_groundpos( pos )
 {
     start = ( pos[0], pos[1], level.br_traceheight );
@@ -113,38 +144,65 @@ br_groundpos( pos )
         return undefined;
     if ( ground[2] < level.br_minspawnz - 250 )
         return undefined;
-    // Kill volumes (water, out of bounds)
-    if ( !isdefined( level.br_hurttriggers ) )
-    {
-        level.br_hurttriggers = getentarray( "trigger_hurt", "classname" );
-        level.br_testent = spawn( "script_origin", ground );
-    }
-    // Not only the spot itself: from a point on the edge of a slope a player
-    // slides down into a kill volume (Raid (3840, 2020, -120)). br_nearhazard
-    // probes around and below the spot as well.
-    if ( br_nearhazard( ground ) )
-        return undefined;
-    // Does a standing player fit?
-    test = playerphysicstrace( ground + ( 0, 0, 60 ), ground + ( 0, 0, 1 ) );
-    if ( distance( test, ground + ( 0, 0, 1 ) ) > 1 )
-        return undefined;
-    // Does the player stand on it? The bullet trace also stops on surfaces a
-    // player falls through (water, foliage, grates). Drop the player hull from
-    // just above: it must stop on the same ground.
-    land = playerphysicstrace( ground + ( 0, 0, 20 ), ground - ( 0, 0, 120 ) );
-    if ( land[2] < ground[2] - 12 )
+    if ( !br_checkground( ground, 60, 20 ) )
         return undefined;
     return ground;
 }
 
-// Ground where a player can actually walk to, at this exact spot (loot).
-// br_groundpos alone accepts roofs and ledges outside the play area. Require a
-// path node (the bots' navigation mesh only covers playable ground) close by
+// Like br_groundpos, but on the floor pos is on, with or without a roof above.
+// pos: on that floor or a little above or below it.
+br_floorpos( pos )
+{
+    trace = bullettrace( pos + ( 0, 0, 60 ), pos - ( 0, 0, 120 ), 0, undefined );
+    if ( trace["fraction"] >= 1 )
+        return undefined;
+    ground = trace["position"];
+    // Checked from just above the floor: in a tunnel, a player standing a few
+    // units higher would already be inside the ceiling
+    if ( !br_checkground( ground, 6, 6 ) )
+        return undefined;
+    return ground;
+}
+
+// Can a player stand on this ground? The player's hull is dropped on it twice,
+// from "fit" and "drop" units above.
+br_checkground( ground, fit, drop )
+{
+    // Kill volumes (water, out of bounds)
+    br_inithazards();
+    // Not only the spot itself: from a point on the edge of a slope a player
+    // slides down into a kill volume (Raid (3840, 2020, -120)). br_nearhazard
+    // probes around and below the spot as well.
+    if ( br_nearhazard( ground ) )
+        return 0;
+    // Does a standing player fit?
+    test = playerphysicstrace( ground + ( 0, 0, fit ), ground + ( 0, 0, 1 ) );
+    if ( distance( test, ground + ( 0, 0, 1 ) ) > 1 )
+        return 0;
+    // Does the player stand on it? The bullet trace also stops on surfaces a
+    // player falls through (water, foliage, grates). Drop the player hull from
+    // just above: it must stop on the same ground.
+    land = playerphysicstrace( ground + ( 0, 0, drop ), ground - ( 0, 0, 120 ) );
+    return land[2] >= ground[2] - 12;
+}
+
+// The map's kill volumes and the entity that probes them (br_nearhazard)
+br_inithazards()
+{
+    if ( isdefined( level.br_hurttriggers ) )
+        return;
+    level.br_hurttriggers = getentarray( "trigger_hurt", "classname" );
+    level.br_testent = spawn( "script_origin", level.br_center );
+}
+
+// Ground where a player can actually walk to, at this exact spot and on the floor
+// pos is on (loot). br_floorpos alone accepts ledges outside the play area. Require
+// a path node (the bots' navigation mesh only covers playable ground) close by
 // and at the same height. Unlike br_walkablepos, the point is not moved to the
 // node.
 br_reachablepos( pos )
 {
-    ground = br_groundpos( pos );
+    ground = br_floorpos( pos );
     if ( !isdefined( ground ) )
         return undefined;
     nodes = getnodesinradiussorted( ground, 200, 0, 48, "Path", 4 );
@@ -155,9 +213,7 @@ br_reachablepos( pos )
     // straight line from a node to the point.
     foreach ( n in nodes )
     {
-        from = n.origin + ( 0, 0, 18 );
-        to = ground + ( 0, 0, 18 );
-        if ( distance( playerphysicstrace( from, to ), to ) < 2 && br_nodeconnected( n ) )
+        if ( br_clearwalk( n.origin, ground ) && br_nodeconnected( n ) )
         {
             // The point itself too: it can be down a ledge at the edge of the map
             if ( br_connected( ground ) )
@@ -166,6 +222,19 @@ br_reachablepos( pos )
         }
     }
     return undefined;
+}
+
+// Can a standing player go from one point to the other in a straight line? At the
+// height of a step, or lower where the ceiling leaves no room for that.
+br_clearwalk( from, to )
+{
+    foreach ( h in strtok( "18 4", " " ) )
+    {
+        up = ( 0, 0, int( h ) );
+        if ( distance( playerphysicstrace( from + up, to + up ), to + up ) < 2 )
+            return 1;
+    }
+    return 0;
 }
 
 // Walkable ground near (x,y): the bot navigation node closest to the ground
