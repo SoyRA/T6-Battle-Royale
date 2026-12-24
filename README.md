@@ -157,7 +157,7 @@ game is with `-GameDir`, or once with the `BO2_DIR` environment variable. In Pow
 | `mod\scripts\mp` | Server scripts (GSC): `_br.gsc` and one module per topic in `br\` |
 | `mod\raw`, `mod\zone_source` | HUD (LUI: `brhud.lua` and one module per topic in `br\`), materials and images of `mod.ff` |
 | `mod\iwd` | Client script (CSC) |
-| `mod\art` | Sources of the images (SVG) and `build_images.py`, which converts them to `.iwi` |
+| `mod\art` | Sources of the images (SVG), `build_images.py`, which converts them to `.iwi`, and `build_models.py`, which makes the armor and medkit models |
 | `server` | Example configuration of a dedicated server |
 | `tools` | Build and test scripts |
 
@@ -191,9 +191,9 @@ with bots and read the logs. SoyRA decided what the mod had to be, played the te
 
 ## License
 
-[MIT](LICENSE). It covers the code and the images of this repository, which has no game files: models,
-sounds and weapons are used by name. The built `mod.ff` also carries two small shader sets of the game,
-which OpenAssetTools adds because the HUD images need them. The screenshots in `docs\img` show content of the
+[MIT](LICENSE). It covers the code, the images and the two models (armor and medkit) of this repository,
+which has no game files: the other models, sounds and weapons are used by name. The built `mod.ff` also
+carries three small shader sets of the game, which OpenAssetTools adds because the images and models need them. The screenshots in `docs\img` show content of the
 game, which belongs to its owners and is not under this license.
 
 This is a fan project, not affiliated with or endorsed by Activision, Treyarch or Plutonium. Call of Duty

@@ -181,6 +181,8 @@ br_precache()
     precachemodel( "t6_wpn_supply_drop_ally" );
     precachemodel( "p_glo_scavenger_pack" );   // ammo item
     precachemodel( "t6_wpn_tablet_world" );    // perk item
+    precachemodel( "br_armor_plate" );         // armor and medkit items, from mod.ff
+    precachemodel( "br_medkit_case" );
 
     level.br_fx = [];
     level.br_fx["wall"]       = loadfx( "env/smoke/fx_smoke_supply_drop_blue_mp" );  // storm edge

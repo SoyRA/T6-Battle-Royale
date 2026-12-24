@@ -39,6 +39,12 @@ material,br_zone_ring4
 // fully transparent image (br_blank), replaces it.
 material,compassping_enemyfiring
 
+// Models of the armor and medkit items, made from scratch by mod/art/build_models.py
+material,mc/br_armor_plate
+material,mc/br_medkit_case
+xmodel,br_armor_plate
+xmodel,br_medkit_case
+
 // LUI HUD. The game's hud.lua requires T6.HUD.gametypes.oic and then
 // builds LUI.createMenu["gametype_" .. g_gametype] if it exists. Our oic.lua only
 // loads brhud.lua, which defines gametype_dm: a new HUD element, no game file copied.

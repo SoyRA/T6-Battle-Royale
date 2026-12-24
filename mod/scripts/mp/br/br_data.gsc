@@ -162,12 +162,12 @@ br_initweapontable()
     level.br_raritycolors[3] = "^6";
     level.br_raritycolors[4] = "^3";
 
-    // World models for non-weapon items: the game's own, by name. None is the
-    // model of a throwable that can be looted, except the Trophy System's.
+    // World models for non-weapon items: the game's own, by name, and two of the mod
+    // (mod.ff). None is the model of a throwable that can be looted.
     level.br_itemmodel = [];
     level.br_itemmodel["ammo"]       = "p_glo_scavenger_pack";
-    level.br_itemmodel["armor"]      = getweaponmodel( "trophy_system_mp" );
-    level.br_itemmodel["health"]     = getweaponmodel( "tactical_insertion_mp" );
+    level.br_itemmodel["armor"]      = "br_armor_plate";
+    level.br_itemmodel["health"]     = "br_medkit_case";
     level.br_itemmodel["perk"]       = "t6_wpn_tablet_world";
     level.br_itemmodel["attachment"] = getweaponmodel( "sensor_grenade_mp" );
 }
