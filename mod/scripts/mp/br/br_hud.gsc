@@ -136,9 +136,10 @@ br_minimapcorners()
     return s;
 }
 
-// Player panel and medkit slot (LUI): health, armor, medkits and the rarity of
-// the weapon in hand of every player by client number ("h a m r h a m r ...",
-// r -1 when the weapon has none), so a spectator sees the player being watched.
+// Player panel, medkit and inventory slots (LUI): health, armor, medkits, the
+// rarity of the weapon in hand and its attachments of every player by client
+// number ("h a m r n h a m r n ...", r -1 when the weapon has none), so a
+// spectator sees the player being watched.
 // Polled, so every change (damage, medkit, armor, storm, spawn) gets sent
 // without hooking each one; only sent when it changes.
 br_hploop()
@@ -175,6 +176,7 @@ br_hplist()
         a = 0;
         m = 0;
         r = -1;
+        t = 0;
         if ( isalive( p ) && p.sessionstate == "playing" )
         {
             h = p.health;
@@ -186,9 +188,12 @@ br_hplist()
                 m = p.br_sticks;
             w = p getcurrentweapon();
             if ( isdefined( p.br_rarity ) && isdefined( p.br_rarity[w] ) )
+            {
                 r = p.br_rarity[w];
+                t = br_weaponattachments( w ).size;
+            }
         }
-        vals[n] = h + " " + a + " " + m + " " + r;
+        vals[n] = h + " " + a + " " + m + " " + r + " " + t;
         if ( n > top )
             top = n;
     }
@@ -200,7 +205,7 @@ br_hplist()
         if ( isdefined( vals[i] ) )
             s += vals[i];
         else
-            s += "0 0 0 -1";
+            s += "0 0 0 -1 0";
     }
     return s;
 }
@@ -357,6 +362,7 @@ br_refreshlanghud()
     // next join, before the match. The storm and pickup loops send them
     // again if needed.
     self setclientdvars( "br_out", "", "br_hint", "" );
+    self br_sendinventory();
     self.br_lookitem = undefined;
 
     names = "";
@@ -451,7 +457,7 @@ br_hideplayerhud()
     if ( isdefined( self.br_hud_stormoverlay ) )
         self.br_hud_stormoverlay.alpha = 0;
     if ( !self is_bot() )
-        self setclientdvars( "br_hint", "", "br_out", "", "br_heal", br_nextseq() + " 0 0" );
+        self setclientdvars( "br_hint", "", "br_out", "", "br_inv", "", "br_heal", br_nextseq() + " 0 0" );
 }
 
 // Pickup prompt for the item in view ("r g b|line|name|subline"), "" to hide.
@@ -515,6 +521,34 @@ br_sendoutside( meters )
     if ( self is_bot() )
         return;
     self setclientdvar( "br_out", meters );
+}
+
+// The inventory list: "selected|weapon|next|drop|close|attachment|attachment..."
+// (selected from 0; the three words go next to their keys), "" to hide it
+br_sendinventory()
+{
+    if ( self is_bot() )
+        return;
+    self setclientdvar( "br_inv", self br_inventorytext() );
+}
+
+br_inventorytext()
+{
+    if ( !self.br_invopen )
+        return "";
+    s = self.br_invsel + "|" + br_plain( level.br_weapons[br_weaponbase( self.br_invweapon )].name );
+    foreach ( key in strtok( "inv_next inv_drop inv_close", " " ) )
+        s = s + "|" + br_plain( self br_pt( key ) );
+    foreach ( a in br_weaponattachments( self.br_invweapon ) )
+        s = s + "|" + br_plain( self br_attachmentname( a ) );
+    return s;
+}
+
+br_attachmentname( att )
+{
+    if ( isdefined( level.br_attachments[att] ) )
+        return self br_pt( level.br_attachments[att] );
+    return att;
 }
 
 // Counter so the client sees the same notice twice as a new one

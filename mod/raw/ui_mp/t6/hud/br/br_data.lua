@@ -10,9 +10,9 @@
 --   br_hz_kills   "KILLS: 0" (the player's own)
 --   br_hz_kfmt    "KILLS: #" and br_hz_klist "0 3 0 1 ...": kills of every
 --                 player by client number, for the player being spectated
---   br_hp_list    "h a m r ...": health, armor, medkits and rarity of the weapon
---                 in hand (-1 none) of every player by client number (0 0 0 -1
---                 when dead), sent when any of them changes
+--   br_hp_list    "h a m r n ...": health, armor, medkits, rarity of the weapon
+--                 in hand (-1 none) and its attachments, of every player by
+--                 client number (0 0 0 -1 0 when dead), sent when any changes
 --   br_hp_me      the player's own client number
 --   br_hp_name    the player's own name
 --   br_hp_max     "125 200": max health and max armor
@@ -20,6 +20,8 @@
 --   br_rar_names  "Common|Uncommon|Rare|Epic|Legendary" (colors: BRHud.RarityColors)
 --   br_hint       "r g b|line|name|subline": pickup prompt, "" to hide; the line
 --                 has [{+activate}] where the player's key goes
+--   br_inv        "selected|weapon|next|drop|close|name|name...": the list of
+--                 attachments of the weapon in hand, "" when closed
 --   br_out        meters to the zone, "" when inside; br_out_t the title and
 --                 br_out_fmt "Distance: # m"
 --   br_note       "seq text": one-line notice above the player panel
@@ -58,6 +60,7 @@ BRHud.MatchDefaults = {
 	br_hz_kills = "",
 	br_hz_klist = "",
 	br_hint = "",
+	br_inv = "",
 	br_out = "",
 	br_zm = "",
 }
@@ -146,9 +149,9 @@ BRHud.WatchedName = function (Controller)
 	return ""
 end
 
-BRHud.ListStride = 4
+BRHud.ListStride = 5
 
--- Health, armor, medkits and rarity index of a client number, or nil.
+-- Health, armor, medkits, rarity index and attachments of a client number, or nil.
 -- Before this match's data arrives: full health and nothing else.
 BRHud.ClientHealth = function (Num)
 	if not BRHud.Fresh() then
@@ -156,7 +159,7 @@ BRHud.ClientHealth = function (Num)
 		if MaxHealth <= 0 then
 			MaxHealth = 125
 		end
-		return MaxHealth, 0, 0, -1
+		return MaxHealth, 0, 0, -1, 0
 	end
 	local Index = 0
 	local First = Num * BRHud.ListStride
@@ -165,7 +168,7 @@ BRHud.ClientHealth = function (Num)
 		if Index >= First then
 			table.insert(Values, tonumber(Word) or 0)
 			if #Values == BRHud.ListStride then
-				return Values[1], Values[2], Values[3], Values[4]
+				return Values[1], Values[2], Values[3], Values[4], Values[5]
 			end
 		end
 		Index = Index + 1

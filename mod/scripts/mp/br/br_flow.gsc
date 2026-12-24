@@ -139,6 +139,7 @@ br_onplayerconnect()
         player.br_armor = 0;
         player.br_sticks = 0;
         player.br_perksowned = [];
+        player.br_invopen = 0;
         player.br_lethal = undefined;
         player.br_tactical = undefined;
         player thread br_onplayerspawned();
@@ -485,6 +486,8 @@ br_deploy()
     br_updatealivecount();
     self thread br_usablesloop();
     self thread br_healloop();
+    if ( !self is_bot() )
+        self thread br_inventoryloop();
     self thread br_stormplayerloop();
     testing = self br_testsdeployed();
     if ( self is_bot() && !testing )

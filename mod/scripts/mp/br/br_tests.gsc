@@ -6,6 +6,7 @@
 //    br_testbots N        adds N bots; br_testbotsdelay S: S seconds after the map loads (3)
 //    br_selftest 1        a player gets every weapon, attachment, perk and throwable
 //    br_swaptest 1        weapon swap when the held one has attachments
+//    br_invtest 1         takes the attachments off every weapon, and uses the inventory's keys
 //    br_racetest 1        two bots pick up the same weapon on the same frame
 //    br_marktest 1        bots choose where to land and change it, like players (2: one of them
 //                         is kicked, and the marks are checked)
@@ -75,6 +76,8 @@ br_testsplaying()
         return;
     if ( getdvarintdefault( "br_racetest", 0 ) )
         level thread br_racetest();
+    if ( getdvarintdefault( "br_invtest", 0 ) )
+        level thread br_invtest();
     if ( getdvarintdefault( "br_hazardtest", 0 ) )
         level thread br_hazardtest();
     if ( getdvarintdefault( "br_perktest", 0 ) )
@@ -100,7 +103,7 @@ br_testsdeployed()
         self thread br_swaptest();
         busy = 1;
     }
-    else if ( getdvarintdefault( "br_racetest", 0 ) || getdvarintdefault( "br_perktest", 0 ) || getdvarintdefault( "br_dmgtest", 0 ) || getdvarintdefault( "br_loottest", 0 ) )
+    else if ( getdvarintdefault( "br_invtest", 0 ) || getdvarintdefault( "br_racetest", 0 ) || getdvarintdefault( "br_perktest", 0 ) || getdvarintdefault( "br_dmgtest", 0 ) || getdvarintdefault( "br_loottest", 0 ) )
         busy = 1;
     if ( getdvarintdefault( "br_selftest", 0 ) && !isdefined( level.br_selftestrunning ) )
     {
@@ -312,6 +315,204 @@ br_swaptest()
         br_selftestcleanup();
     }
     br_log( "swaptest;end" );
+}
+
+// Every weapon with all the attachments that fit: takes them off one by one and
+// checks that ammo and rarity stay and that each one is left on the ground. Then the
+// inventory's keys on one weapon. Ends with "invtest;done;checks=;bad=".
+br_invtest()
+{
+    level endon( "game_ended" );
+    wait 2;
+    bot = undefined;
+    foreach ( p in level.br_alive )
+    {
+        if ( p is_bot() )
+            bot = p;
+    }
+    if ( !isdefined( bot ) )
+    {
+        br_log( "invtest;done;no bot" );
+        return;
+    }
+    bot freezecontrols( 1 );
+    br_testbaseline();
+    level.br_invchecks = 0;
+    level.br_invbad = 0;
+    // The others stay where they are: one with a knife would kill it, or stand in the way
+    foreach ( p in level.players )
+    {
+        if ( p != bot )
+            p thread br_invfreeze();
+    }
+    foreach ( base in level.br_weaponlist )
+    {
+        bot br_dropeverything();
+        bot takeallweapons();
+        bot br_giveweapon( base, 3, weaponclipsize( base ), 10 );
+        foreach ( att in level.br_attachmentlist )
+        {
+            bot.br_forcecurrent = bot.br_slots[0];
+            bot br_giveattachment( att );
+        }
+        bot.br_forcecurrent = undefined;
+        br_selftestcleanup();
+        weapon = bot.br_slots[0];
+        list = br_weaponattachments( weapon );
+        bot setweaponammoclip( weapon, weaponclipsize( weapon ) );
+        while ( list.size > 0 )
+        {
+            ammo = bot getweaponammoclip( weapon ) + bot getweaponammostock( weapon );
+            att = list[randomint( list.size )];
+            now = bot br_removeattachment( weapon, att );
+            br_invcheck( isdefined( now ) && bot hasweapon( now ), weapon + " without " + att );
+            if ( !isdefined( now ) )
+                break;
+            left = br_weaponattachments( now );
+            br_invcheck( left.size == list.size - 1 && !isinarray( left, att ), now + ";was=" + weapon );
+            br_invcheck( bot getweaponammoclip( now ) + bot getweaponammostock( now ) == ammo, now + ";ammo=" + ammo + ";now=" + bot getweaponammoclip( now ) + "+" + bot getweaponammostock( now ) );
+            br_invcheck( bot.br_rarity[now] == 3 && bot.br_slots[0] == now, now + ";rarity" );
+            item = level.br_items[level.br_items.size - 1];
+            br_invcheck( item.br_type == "attachment" && item.br_attachment == att, now + ";item=" + item.br_type );
+            weapon = now;
+            list = left;
+        }
+        br_selftestcleanup();
+        wait 0.1;
+    }
+
+    // The keys, with two copies of a weapon: one of them ends up like the other
+    bot freezecontrols( 0 );        // frozen, it would not change weapons
+    bot br_dropeverything();
+    bot takeallweapons();
+    bot br_giveweapon( "an94_mp", 0, 30, 30 );
+    bot br_inventorypress( "toggle" );
+    br_invcheck( !bot.br_invopen, "opened with no attachments" );
+    foreach ( att in strtok( "silencer reflex", " " ) )
+    {
+        bot.br_forcecurrent = bot.br_slots[0];
+        bot br_giveattachment( att );
+    }
+    bot.br_forcecurrent = undefined;
+    bot br_giveweapon( "an94_mp", 1, 30, 30 );
+    bot switchtoweapon( bot.br_slots[0] );
+    bot br_invsettle();
+    br_invcheck( bot getcurrentweapon() == bot.br_slots[0], "in hand " + bot getcurrentweapon() );
+    bot br_inventorypress( "use" );
+    bot br_inventorypress( "next" );
+    br_invcheck( br_weaponattachments( bot.br_slots[0] ).size == 2, "keys while closed" );
+    bot br_inventorypress( "toggle" );
+    br_log( "invtest;list;" + bot br_inventorytext() );
+    bot br_inventorypress( "next" );
+    br_invcheck( bot.br_invopen && bot.br_invsel == 1, "next" );
+    bot br_inventorypress( "next" );
+    br_invcheck( bot.br_invsel == 0, "next, around" );
+    bot br_refreshinventory();
+    br_invcheck( bot.br_invopen, "refresh" );
+    bot br_inventorypress( "use" );
+    br_invcheck( bot.br_invopen && br_weaponattachments( bot.br_slots[0] ).size == 1, "drop" );
+    bot br_invsettle();
+    bot br_refreshinventory();
+    br_log( "invtest;list;" + bot br_inventorytext() );
+    bot br_inventorypress( "use" );
+    br_invcheck( bot.br_invopen && br_weaponattachments( bot.br_slots[0] ).size == 1, "same as the other slot" );
+    bot br_dropweapon( bot.br_slots[1] );
+    bot br_giveweapon( "mp7_mp", 0, 30, 30 );
+    bot br_invsettle();
+    bot br_refreshinventory();
+    br_invcheck( !bot.br_invopen, "the other weapon, with none; in hand " + bot getcurrentweapon() + ";slots=" + bot.br_slots[0] + "," + bot.br_slots[1] + ";switching=" + bot isswitchingweapons() );
+    bot switchtoweapon( bot.br_slots[0] );
+    bot br_dropweapon( bot.br_slots[1] );
+    bot br_invsettle();
+    bot br_inventorypress( "toggle" );
+    bot br_inventorypress( "toggle" );
+    br_invcheck( !bot.br_invopen, "close; in hand " + bot getcurrentweapon() );
+    bot br_inventorypress( "toggle" );
+    bot br_inventorypress( "use" );
+    br_invcheck( !bot.br_invopen && bot.br_slots[0] == "an94_mp", "last one" );
+
+    // Two weapons with the same attachment, changed with the inventory open: it must
+    // come off the one in hand
+    bot br_dropeverything();
+    bot takeallweapons();
+    foreach ( base in strtok( "an94_mp mp7_mp", " " ) )
+    {
+        bot br_giveweapon( base, 0, 30, 30 );
+        bot.br_forcecurrent = bot br_findslotweapon( base );
+        bot br_giveattachment( "reflex" );
+        bot.br_forcecurrent = undefined;
+    }
+    bot switchtoweapon( bot.br_slots[0] );
+    bot br_invsettle();
+    first = bot.br_slots[0];
+    second = bot.br_slots[1];
+    bot br_inventorypress( "toggle" );
+    br_invcheck( bot.br_invopen && bot.br_invweapon == first, "two alike: open" );
+    bot switchtoweapon( second );
+    for ( i = 0; i < 60; i++ )
+    {
+        wait 0.05;
+        // A bot may go back to the weapon it had
+        if ( i % 20 == 19 && !bot isswitchingweapons() )
+            bot switchtoweapon( second );
+        // Same order as br_inventoryloop
+        bot br_refreshinventory();
+        if ( bot getcurrentweapon() == second && !bot isswitchingweapons() )
+            break;
+        if ( !bot isswitchingweapons() )
+            br_invcheck( bot.br_invweapon == bot getcurrentweapon(), "two alike: list of " + bot.br_invweapon );
+    }
+    br_log( "invtest;alike;ticks=" + i + ";list=" + bot.br_invweapon + ";hand=" + bot getcurrentweapon() );
+    bot br_inventorypress( "use" );
+    br_invcheck( bot.br_slots[0] == first && bot.br_slots[1] == "mp7_mp", "two alike: " + bot.br_slots[0] + "," + bot.br_slots[1] );
+    // The chat's "pair": both weapons as they come off the floor
+    bot br_dropeverything();
+    bot takeallweapons();
+    before = level.br_items.size;
+    br_droppair( bot.origin, 0, "reflex" );
+    br_invcheck( level.br_items.size == before + 2, "pair: " + ( level.br_items.size - before ) );
+    foreach ( base in strtok( "an94_mp mp7_mp", " " ) )
+    {
+        bot br_giveweapon( base + "+reflex", 1, 30, 60 );
+        br_invcheck( bot br_findslotweapon( base ) == base + "+reflex", "pair: " + base );
+    }
+    // The chat's "drop", looking at the floor and all around
+    for ( yaw = 0; yaw < 360; yaw += 45 )
+    {
+        bot setplayerangles( ( 85, yaw, 0 ) );
+        pos = bot br_debugdroppos();
+        br_invcheck( abs( pos[2] - bot.origin[2] ) < 40 && distance2d( pos, bot.origin ) < 62 && bullettracepassed( bot geteye(), pos + ( 0, 0, 8 ), 0, bot ), "drop at " + pos + " from " + bot.origin );
+    }
+    br_log( "invtest;done;checks=" + level.br_invchecks + ";bad=" + level.br_invbad );
+}
+
+br_invfreeze()
+{
+    self endon( "disconnect" );
+    for ( ;; )
+    {
+        self freezecontrols( 1 );
+        wait 0.5;
+    }
+}
+
+// Until the weapon is up: a bot climbing or in the middle of a change has "none"
+br_invsettle()
+{
+    wait 2.5;
+    for ( i = 0; i < 100 && ( self getcurrentweapon() == "none" || self isswitchingweapons() ); i++ )
+        wait 0.05;
+    if ( i > 0 )
+        br_log( "invtest;settle;ticks=" + i + ";hand=" + self getcurrentweapon() + ";alive=" + isalive( self ) );
+}
+
+br_invcheck( ok, what )
+{
+    level.br_invchecks++;
+    if ( ok )
+        return;
+    level.br_invbad++;
+    br_log( "invtest;BAD;" + what );
 }
 
 br_swaptestlist( list )

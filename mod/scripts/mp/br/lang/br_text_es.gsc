@@ -104,6 +104,11 @@ br_text_es()
     br_settext( "es", "att_swayreduc", "CPU balistica" );
     br_settext( "es", "att_tacknife", "Cuchillo tactico" );
     br_settext( "es", "perk_tacmask", "Mascara tactica" );
+    br_settext( "es", "inv_empty", "Esta arma no lleva accesorios." );
+    br_settext( "es", "inv_dupweapon", "Ya llevas esa misma arma en el otro hueco." );
+    br_settext( "es", "inv_next", "Siguiente" );
+    br_settext( "es", "inv_drop", "Soltar" );
+    br_settext( "es", "inv_close", "Cerrar" );
     br_settext( "es", "deploy_key", "CLIC" );
     br_settext( "es", "deploy_hint", "para elegir donde caer" );
 }

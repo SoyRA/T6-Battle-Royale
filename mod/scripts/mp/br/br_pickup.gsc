@@ -35,7 +35,10 @@ br_usablesloop()
         if ( self.br_state != "alive" )
             continue;
 
-        item = self br_finditeminview();
+        // With the inventory open the use key is its own (br_inventoryloop)
+        item = undefined;
+        if ( !self.br_invopen )
+            item = self br_finditeminview();
         if ( isdefined( item ) )
         {
             if ( !isdefined( self.br_lookitem ) || self.br_lookitem != item )
@@ -51,7 +54,9 @@ br_usablesloop()
         }
 
         usenow = self usebuttonpressed();
-        if ( usenow && !usewas && isdefined( item ) )
+        if ( !usenow )
+            self.br_invused = undefined;
+        if ( usenow && !usewas && isdefined( item ) && !isdefined( self.br_invused ) )
         {
             self br_pickup( item );
             self.br_lookitem = undefined;

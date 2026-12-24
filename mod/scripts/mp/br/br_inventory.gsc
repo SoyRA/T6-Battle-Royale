@@ -205,10 +205,17 @@ br_attorder( a, b, c )
     return o;
 }
 
-// Every order of base+att1+att2(+att3): the engine wants one of them
+// Every order of base+att1+att2(+att3): the engine wants one of them. Just the
+// base with no attachments.
 br_attnames( base, list )
 {
     orders = [];
+    if ( list.size == 0 )
+    {
+        names = [];
+        names[0] = base;
+        return names;
+    }
     if ( list.size == 1 )
         orders[0] = list;
     else if ( list.size == 2 )
@@ -234,6 +241,90 @@ br_attnames( base, list )
         names[names.size] = name;
     }
     return names;
+}
+
+// Is there already a weapon like this one, with these same attachments?
+br_holdsweapon( base, list )
+{
+    foreach ( name in br_attnames( base, list ) )
+    {
+        if ( self hasweapon( name ) )
+            return 1;
+    }
+    return 0;
+}
+
+// Changes the weapon of a slot for the same one with the attachments in list,
+// keeping rarity and ammo. Returns 0, with the old weapon back, if the engine
+// does not take them.
+br_swapattachments( current, slot, list )
+{
+    base = br_weaponbase( current );
+    rarity = self.br_rarity[current];
+    clip = self getweaponammoclip( current );
+    stock = self getweaponammostock( current );
+
+    self takeweapon( current );
+    newweapon = undefined;
+    // Attachment order in the name can matter: try every order
+    foreach ( c in br_attnames( base, list ) )
+    {
+        self giveweapon( c, 0, self br_weaponoptions( rarity ) );
+        if ( self hasweapon( c ) )
+        {
+            newweapon = c;
+            break;
+        }
+    }
+    done = isdefined( newweapon );
+    if ( !done )
+    {
+        newweapon = current;
+        self giveweapon( current, 0, self br_weaponoptions( rarity ) );
+    }
+    newweapon = self br_heldname( newweapon );
+    // What no longer fits in the clip (the extended one came off) is kept
+    size = weaponclipsize( newweapon );
+    if ( clip > size )
+    {
+        stock = stock + clip - size;
+        clip = size;
+    }
+    self setweaponammoclip( newweapon, clip );
+    self setweaponammostock( newweapon, stock );
+    self.br_rarity[current] = undefined;
+    self.br_rarity[newweapon] = rarity;
+    self.br_slots[slot] = newweapon;
+    self switchtoweapon( newweapon );
+    return done;
+}
+
+// Takes an attachment off a weapon and leaves it on the ground. Returns the
+// weapon without it, or undefined if it stays as it was.
+br_removeattachment( weapon, att )
+{
+    slot = self br_slotof( weapon );
+    if ( slot < 0 )
+        return undefined;
+    weapon = self.br_slots[slot];
+    list = [];
+    foreach ( a in br_weaponattachments( weapon ) )
+    {
+        if ( a != att )
+            list[list.size] = a;
+    }
+    // The same weapon without it may be the one in the other slot
+    if ( self br_holdsweapon( br_weaponbase( weapon ), list ) )
+    {
+        self br_notice( "inv_dupweapon" );
+        return undefined;
+    }
+    if ( !self br_swapattachments( weapon, slot, list ) )
+        return undefined;
+    self playlocalsound( "fly_equipment_pickup_plr" );
+    br_tossitem( br_spawnattachmentitem( self.origin + ( 0, 0, 30 ), att ) );
+    br_log( "detach;" + self.name + ";" + weapon + ";" + att + ";now=" + self.br_slots[slot] );
+    return self.br_slots[slot];
 }
 
 br_giveattachment( att )
@@ -284,53 +375,19 @@ br_giveattachment( att )
     }
     list[list.size] = att;
 
-    rarity = self.br_rarity[current];
-    clip = self getweaponammoclip( current );
-    stock = self getweaponammostock( current );
-
-    // Attachment order in the name can matter: try every order
-    candidates = br_attnames( base, list );
-
     // The result would be the weapon already in the other slot (two copies of a
     // weapon, one with the silencer, and the silencer put on the other one):
     // the engine cannot hold the same weapon twice, so refuse it.
-    foreach ( c in candidates )
+    if ( self br_holdsweapon( base, list ) )
     {
-        if ( self hasweapon( c ) )
-        {
-            self br_notice( "att_dupweapon" );
-            return 0;
-        }
+        self br_notice( "att_dupweapon" );
+        return 0;
     }
-
-    self takeweapon( current );
-    newweapon = undefined;
-    foreach ( c in candidates )
+    if ( !self br_swapattachments( current, slot, list ) )
     {
-        self giveweapon( c, 0, self br_weaponoptions( rarity ) );
-        if ( self hasweapon( c ) )
-        {
-            newweapon = c;
-            break;
-        }
-    }
-    if ( !isdefined( newweapon ) )
-    {
-        // Incompatible: give the original weapon back
-        self giveweapon( current, 0, self br_weaponoptions( rarity ) );
-        self setweaponammoclip( current, clip );
-        self setweaponammostock( current, stock );
-        self switchtoweapon( current );
         self br_notice( "att_incompatible" );
         return 0;
     }
-    newweapon = self br_heldname( newweapon );
-    self setweaponammoclip( newweapon, clip );
-    self setweaponammostock( newweapon, stock );
-    self.br_slots[slot] = newweapon;
-    self.br_rarity[current] = undefined;
-    self.br_rarity[newweapon] = rarity;
-    self switchtoweapon( newweapon );
     self playlocalsound( "fly_equipment_pickup_plr" );
     foreach ( r in removed )
     {
@@ -505,6 +562,143 @@ br_dropthrowable( weapon )
         br_tossitem( br_spawnthrowableitem( self.origin + ( 0, 0, 30 ), weapon, n ) );
 }
 
+// The inventory: a list with the attachments of the weapon in hand, to take them
+// off without stopping. [{+actionslot 2}] (previous scorestreak) opens and closes
+// it, [{+actionslot 1}] (next scorestreak) moves to the next one and [{+activate}]
+// drops the chosen one; meanwhile that key does not pick items up
+// (br_usablesloop). The client draws it (br_inv).
+br_inventoryloop()
+{
+    self endon( "disconnect" );
+    self endon( "death" );
+    self.br_invopen = 0;
+    self br_sendinventory();
+    was = self br_inventorykeys();
+    idle = 0;
+    for ( ;; )
+    {
+        wait 0.05;
+        keys = self br_inventorykeys();
+        pressed = "";
+        if ( keys != "" && keys != was )
+            pressed = keys;
+        was = keys;
+        if ( self.br_state != "alive" || isdefined( self.br_healing ) )
+        {
+            self br_closeinventory();
+            continue;
+        }
+        if ( pressed != "" )
+            idle = 0;
+        if ( self.br_invopen )
+        {
+            // Left open by mistake it would keep the use key from picking up
+            idle = idle + 0.05;
+            if ( idle > level.br_invtime )
+                self br_closeinventory();
+            else
+                self br_refreshinventory();
+        }
+        self br_inventorypress( pressed );
+    }
+}
+
+br_inventorykeys()
+{
+    if ( self actionslottwobuttonpressed() )
+        return "toggle";
+    if ( self actionslotonebuttonpressed() )
+        return "next";
+    if ( self usebuttonpressed() )
+        return "use";
+    return "";
+}
+
+br_inventorypress( key )
+{
+    if ( key == "toggle" )
+    {
+        if ( self.br_invopen )
+            self br_closeinventory();
+        else
+            self br_openinventory();
+        return;
+    }
+    if ( !self.br_invopen )
+        return;
+    // Dropping the last attachment closes the inventory: the same press must not
+    // pick up what is on the ground (br_usablesloop)
+    if ( key == "use" )
+        self.br_invused = 1;
+    if ( key == "next" )
+    {
+        self.br_invsel = ( self.br_invsel + 1 ) % br_weaponattachments( self.br_invweapon ).size;
+        self br_sendinventory();
+    }
+    // The weapon has to be up: it is taken and given again
+    else if ( key == "use" && !self isswitchingweapons() )
+    {
+        list = br_weaponattachments( self.br_invweapon );
+        weapon = self br_removeattachment( self.br_invweapon, list[self.br_invsel] );
+        if ( !isdefined( weapon ) )
+            return;
+        if ( list.size < 2 )
+        {
+            self br_closeinventory();
+            return;
+        }
+        self.br_invweapon = weapon;
+        self.br_invsel = 0;
+        self br_sendinventory();
+    }
+}
+
+br_openinventory()
+{
+    weapon = self getcurrentweapon();
+    slot = self br_slotof( weapon );
+    if ( slot < 0 )
+        return;
+    if ( br_weaponattachments( self.br_slots[slot] ).size == 0 )
+    {
+        self br_notice( "inv_empty" );
+        return;
+    }
+    self.br_invweapon = self.br_slots[slot];
+    self.br_invsel = 0;
+    self.br_invopen = 1;
+    self br_sendinventory();
+}
+
+br_closeinventory()
+{
+    if ( !self.br_invopen )
+        return;
+    self.br_invopen = 0;
+    self.br_invweapon = undefined;
+    self br_sendinventory();
+}
+
+// The list follows the weapon in hand: another weapon, or an attachment put on
+// or swapped by a pickup
+br_refreshinventory()
+{
+    held = self getcurrentweapon();
+    if ( self isswitchingweapons() || held == "none" )
+        return;
+    slot = self br_slotof( held );
+    if ( slot >= 0 && self.br_slots[slot] == self.br_invweapon )
+        return;
+    if ( slot < 0 || br_weaponattachments( self.br_slots[slot] ).size == 0 )
+    {
+        self br_closeinventory();
+        return;
+    }
+    self.br_invweapon = self.br_slots[slot];
+    self.br_invsel = 0;
+    self br_sendinventory();
+}
+
 // Medkit: [{+actionslot 4}] (key 5 by default on PC)
 br_healloop()
 {
@@ -551,6 +745,7 @@ br_usemedkit()
 
 br_dropeverything()
 {
+    self br_closeinventory();
     origin = self.origin + ( 0, 0, 30 );
     for ( i = 0; i < 2; i++ )
     {

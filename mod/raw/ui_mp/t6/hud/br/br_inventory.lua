@@ -1,4 +1,4 @@
--- Battle Royale HUD: medkits, weapon rarity, pickup prompt, outside the zone and
+-- Battle Royale HUD: medkits, inventory, weapon rarity, pickup prompt, outside the zone and
 -- one-line notices. Module of brhud.lua.
 
 -- Medkit slot where the game's scorestreaks go (rewardselection.lua: a column
@@ -7,6 +7,11 @@
 BRHud.SlotSize = 40
 BRHud.SlotRight = 30
 BRHud.SlotBottom = 104
+-- The inventory slot, on top of the medkits
+BRHud.BagBottom = BRHud.SlotBottom + BRHud.SlotSize + 10
+BRHud.BagWidth = 196
+BRHud.BagRow = 18
+BRHud.BagRows = 3
 BRHud.HintTop = 76
 BRHud.OutsideTop = 17
 BRHud.NoticeTime = 2500
@@ -22,14 +27,14 @@ BRHud.RarityColors = {
 	[4] = { 1, 0.85, 0.1 },
 }
 
-BRHud.NewSlot = function (Parent)
+BRHud.NewSlot = function (Parent, Material, Bottom)
 	local S = BRHud.SlotSize
 	local Slot = LUI.UIElement.new()
 	Slot:setLeftRight(false, true, -BRHud.SlotRight - S, -BRHud.SlotRight)
-	Slot:setTopBottom(false, true, -BRHud.SlotBottom - S, -BRHud.SlotBottom)
+	Slot:setTopBottom(false, true, -Bottom - S, -Bottom)
 	BRHud.Rect(Slot, 0, nil, 0, S, 0, 0, 0, 0.6):setLeftRight(true, false, 0, S)
 	BRHud.Outline(Slot, 0, 0, S, S, 1, 1, 1, 0.25)
-	Slot.icon = BRHud.Icon(Slot, "br_hud_medkit", 7, 6, S - 14, 1, 1, 1)
+	Slot.icon = BRHud.Icon(Slot, Material, 7, 6, S - 14, 1, 1, 1)
 	-- Healing: a green border filling clockwise from the top left corner
 	Slot.ring = {}
 	for I = 1, 4 do
@@ -93,6 +98,129 @@ BRHud.SetKeyBadge = function (Slot, Key)
 	BRHud.SetKeyText(Slot.keyText, Key, W)
 end
 
+-- "x2" at the bottom right; the slot is dim when there is none
+BRHud.SetSlotCount = function (Slot, Count, None)
+	Slot.count:setText("x" .. Count)
+	Slot.countShadow:setText("x" .. Count)
+	if Count > 0 then
+		Slot.icon:setAlpha(0.45)
+		Slot.count:setRGB(1, 1, 1)
+	else
+		Slot.icon:setAlpha(0.2)
+		Slot.count:setRGB(None[1], None[2], None[3])
+	end
+end
+
+-- The open inventory, to the left of its slot: the weapon, its attachments with
+-- the chosen one marked, and what each key does
+BRHud.NewBag = function (Parent)
+	local W = BRHud.BagWidth
+	local Row = BRHud.BagRow
+	local Bag = LUI.UIElement.new()
+	local Right = BRHud.SlotRight + BRHud.SlotSize + 8
+	Bag:setLeftRight(false, true, -Right - W, -Right)
+	Bag.bg = BRHud.Rect(Bag, 0, 0, 0, 0, 0, 0, 0, 0.6)
+	Bag.title = BRHud.Text(Bag, 8, -8, 5, 13)
+	Bag.title:setRGB(0.95, 0.76, 0.19)
+	Bag.rows = {}
+	for I = 1, BRHud.BagRows do
+		local Line = LUI.UIElement.new()
+		Line:setLeftRight(true, true, 0, 0)
+		Line:setTopBottom(true, false, 22 + (I - 1) * Row, 22 + I * Row)
+		Line.mark = BRHud.Rect(Line, 0, 0, 0, Row, 0.95, 0.76, 0.19, 0.25)
+		Line.edge = BRHud.Rect(Line, 0, nil, 0, Row, 0.95, 0.76, 0.19, 1)
+		Line.edge:setLeftRight(true, false, 0, 3)
+		Line.text = BRHud.Text(Line, 10, -6, 3, 12)
+		Bag:addElement(Line)
+		Bag.rows[I] = Line
+	end
+	Bag.foot = LUI.UIElement.new()
+	Bag.foot:setLeftRight(true, true, 0, 0)
+	Bag:addElement(Bag.foot)
+	Bag.keys = {}
+	for I = 1, 3 do
+		local Key = {}
+		Key.box = LUI.UIElement.new()
+		Key.box:setTopBottom(true, false, 4, 16)
+		Bag.foot:addElement(Key.box)
+		Key.lines = BRHud.Outline(Key.box, 0, 0, 12, 12, 0.95, 0.76, 0.19, 1)
+		Key.key = BRHud.NewKeyText(Key.box, 1, 10)
+		Key.text = BRHud.Text(Bag.foot, 0, nil, 5, 10)
+		Key.text:setAlpha(0.85)
+		Bag.keys[I] = Key
+	end
+	Bag:setAlpha(0)
+	Parent:addElement(Bag)
+	return Bag
+end
+
+-- The keys under the list, in order: next, drop, close
+BRHud.BagKeys = { "+actionslot 1", "+activate", "+actionslot 2" }
+
+BRHud.UpdateBag = function (Bag, Controller, Data)
+	-- The names too: a key can be changed in the options with the list open
+	local Names = {}
+	if Data ~= "" then
+		for I, Command in ipairs(BRHud.BagKeys) do
+			Names[I] = BRHud.Key(Controller, Command) or "?"
+		end
+	end
+	local Shown = Data .. "|" .. table.concat(Names, "|")
+	if Shown == Bag.last then
+		return
+	end
+	Bag.last = Shown
+	if Data == "" then
+		Bag:setAlpha(0)
+		return
+	end
+	local Parts = BRHud.Split(Data, "|")
+	local Selected = tonumber(Parts[1]) or 0
+	local Count = 0
+	Bag.title:setText(string.upper(Parts[2] or ""))
+	for I = 1, BRHud.BagRows do
+		local Line = Bag.rows[I]
+		local Name = Parts[5 + I]
+		BRHud.SetVisible(Line, Name ~= nil)
+		if Name ~= nil then
+			Count = I
+			Line.text:setText(Name)
+			local On = 0
+			if I == Selected + 1 then
+				On = 1
+			end
+			Line.mark:setAlpha(On * 0.25)
+			Line.edge:setAlpha(On)
+		end
+	end
+	local Foot = 22 + Count * BRHud.BagRow
+	local H = Foot + 20
+	Bag:setTopBottom(false, true, -BRHud.BagBottom - H, -BRHud.BagBottom)
+	Bag.bg:setTopBottom(true, false, 0, H)
+	Bag.foot:setTopBottom(true, false, Foot, H)
+
+	-- "[7] Next  [F] Drop  [6] Close"
+	local X = 8
+	for I = 1, 3 do
+		local Key = Bag.keys[I]
+		local Name = Names[I]
+		local Word = Parts[2 + I] or ""
+		local W = math.max(12, BRHud.KeyWidth(Name, 10) + 6)
+		Key.box:setLeftRight(true, false, X, X + W)
+		Key.lines[1]:setLeftRight(true, false, 0, W)
+		Key.lines[2]:setLeftRight(true, false, 0, W)
+		Key.lines[4]:setLeftRight(true, false, W - 1, W)
+		BRHud.SetKeyText(Key.key, Name, W)
+		X = X + W + 3
+		Key.text:setText(Word)
+		W = BRHud.TextWidth(Word, 10)
+		Key.text:setLeftRight(true, false, X, X + W + 2)
+		X = X + W + 9
+	end
+	Bag:setLeftRight(false, true, -BRHud.SlotRight - BRHud.SlotSize - 8 - math.max(BRHud.BagWidth, X), -BRHud.SlotRight - BRHud.SlotSize - 8)
+	Bag:setAlpha(1)
+end
+
 BRHud.NewInventory = function (Controller)
 	local Inv = LUI.UIElement.new()
 	Inv:setLeftRight(true, true, 0, 0)
@@ -104,7 +232,9 @@ BRHud.NewInventory = function (Controller)
 	Inv.right:setLeftRight(true, true, 0, 0)
 	Inv.right:setTopBottom(true, true, 0, 0)
 	Inv:addElement(Inv.right)
-	Inv.slot = BRHud.NewSlot(Inv.right)
+	Inv.slot = BRHud.NewSlot(Inv.right, "br_hud_medkit", BRHud.SlotBottom)
+	Inv.bagSlot = BRHud.NewSlot(Inv.right, "br_hud_bag", BRHud.BagBottom)
+	Inv.bag = BRHud.NewBag(Inv.right)
 	Inv.rarity = LUI.UIElement.new()
 	local RarRight = BRHud.SlotRight + BRHud.SlotSize + 8
 	Inv.rarity:setLeftRight(false, true, -RarRight - 200, -RarRight)
@@ -194,7 +324,7 @@ BRHud.TickInventory = function (Inv, Event)
 	if Target == nil then
 		Target = BRHud.DvarNumber("br_hp_me")
 	end
-	local Health, Armor, Medkits, Rarity = BRHud.ClientHealth(Target)
+	local Health, Armor, Medkits, Rarity, Attachments = BRHud.ClientHealth(Target)
 	local TargetAlive = On and Health ~= nil and Health > 0
 	local Own = On and Watched == nil
 	local Alive = Own and TargetAlive
@@ -205,17 +335,10 @@ BRHud.TickInventory = function (Inv, Event)
 	BRHud.SetVisible(Inv.right, TargetKnown)
 	if TargetKnown then
 		local Slot = Inv.slot
-		local Count = Medkits or 0
-		Slot.count:setText("x" .. Count)
-		Slot.countShadow:setText("x" .. Count)
-		if Count > 0 then
-			Slot.icon:setAlpha(0.45)
-			Slot.count:setRGB(1, 1, 1)
-		else
-			Slot.icon:setAlpha(0.2)
-			Slot.count:setRGB(1, 0.42, 0.36)
-		end
-		BRHud.SetKeyBadge(Slot, BRHud.Key(Inv.controller, "+actionslot 4") or "5")
+		BRHud.SetSlotCount(Slot, Medkits or 0, { 1, 0.42, 0.36 })
+		BRHud.SetSlotCount(Inv.bagSlot, Attachments or 0, { 0.6, 0.6, 0.6 })
+		BRHud.SetKeyBadge(Inv.bagSlot, BRHud.Key(Inv.controller, "+actionslot 2") or "?")
+		BRHud.SetKeyBadge(Slot, BRHud.Key(Inv.controller, "+actionslot 4") or "?")
 		local Heal = BRHud.Heal
 		if Watched == nil and Heal.left > 0 and Heal.total > 0 then
 			BRHud.SetRing(Slot, 1 - Heal.left / Heal.total)
@@ -235,6 +358,13 @@ BRHud.TickInventory = function (Inv, Event)
 			Inv.rarity:setAlpha(1)
 		end
 	end
+
+	-- The open inventory
+	local Bag = ""
+	if Alive then
+		Bag = BRHud.Dvar("br_inv")
+	end
+	BRHud.UpdateBag(Inv.bag, Inv.controller, Bag)
 
 	-- Pickup prompt
 	local Hint = BRHud.Dvar("br_hint")

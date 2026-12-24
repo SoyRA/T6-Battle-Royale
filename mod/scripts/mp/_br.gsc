@@ -196,6 +196,7 @@ br_initstate()
     level.br_items = [];
     level.br_startcount = 0;
     level.br_gameover = 0;
+    level.br_invtime = 8;          // s without a key until the inventory closes
 }
 
 br_startthreads()

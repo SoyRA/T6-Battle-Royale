@@ -104,6 +104,11 @@ br_text_en()
     br_settext( "en", "att_swayreduc", "Ballistics CPU" );
     br_settext( "en", "att_tacknife", "Tactical knife" );
     br_settext( "en", "perk_tacmask", "Tactical Mask" );
+    br_settext( "en", "inv_empty", "This weapon has no attachments." );
+    br_settext( "en", "inv_dupweapon", "You already carry that weapon in the other slot." );
+    br_settext( "en", "inv_next", "Next" );
+    br_settext( "en", "inv_drop", "Drop" );
+    br_settext( "en", "inv_close", "Close" );
     br_settext( "en", "deploy_key", "CLICK" );
     br_settext( "en", "deploy_hint", "to choose where to land" );
 }

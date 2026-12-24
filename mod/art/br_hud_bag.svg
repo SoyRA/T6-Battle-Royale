@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <!-- Inventory slot: backpack with a flap and a front pocket cut out -->
+  <path fill="#888" fill-rule="evenodd" d="M34 22V16a10 10 0 0 1 10-10h12a10 10 0 0 1 10 10v6a22 22 0 0 1 16 21v43a8 8 0 0 1-8 8H26a8 8 0 0 1-8-8V43a22 22 0 0 1 16-21Z M42 20.500h16V17a3 3 0 0 0-3-3H45a3 3 0 0 0-3 3Z M27 46v7h19v8h8v-8h19v-7Z M30 66v19h40V66Z M36 72h28v7H36Z"/>
+  <path fill="#888" d="M8 52h6v32h-6a4 4 0 0 1-4-4V56a4 4 0 0 1 4-4Z M86 52h6a4 4 0 0 1 4 4v24a4 4 0 0 1-4 4h-6Z"/>
+</svg>

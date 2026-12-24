@@ -44,6 +44,8 @@ and 16 bots.
 | Pick up an item | Use key |
 | Open a supply drop | Hold the use key |
 | Use a medkit (+40 health) | Use scorestreak key |
+| Open or close the inventory (attachments of the weapon in hand) | Previous scorestreak key |
+| Next attachment / drop it, with the inventory open | Next scorestreak key / use key |
 | Watch another player when dead | Left and right click |
 
 You have 125 health and up to 200 armor, which absorbs 75% of the damage. You can carry 2 weapons,
