@@ -8,6 +8,7 @@
 //    br_swaptest 1        weapon swap when the held one has attachments
 //    br_racetest 1        two bots pick up the same weapon on the same frame
 //    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
+//    br_smoketest 1       can the smoke of the zone edge be seen on every floor?
 //    br_testairdrops N    N supply drops right after the deploy
 //    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
 //    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
@@ -47,6 +48,8 @@ br_testsinit()
     level thread br_testbots();
     if ( getdvarint( "br_dumpmap" ) )
         level thread br_dumpmap();
+    if ( getdvarintdefault( "br_smoketest", 0 ) )
+        level thread br_smoketest();
 }
 
 // From br_lobbyflow(), once everybody has landed
@@ -628,6 +631,94 @@ br_loottestwall( pos )
         bestd = d;
     }
     return best;
+}
+
+// Is there smoke in sight, on the same floor, for a player next to the zone edge? Tries
+// random circles of every phase, with the points taken from the sky only ("sky") and
+// with all the floors ("all"). For each: places under a roof with smoke / all of them,
+// the same in the open air, and the most effects used. "over": smoke on roofs nobody can
+// reach with more smoke right below (all the circles together). Ends with "smoketest;done".
+br_smoketest()
+{
+    level endon( "game_ended" );
+    while ( !isdefined( level.br_floors ) )
+        wait 0.5;
+    roofs = [];
+    foreach ( f in level.br_floors )
+    {
+        roofs[roofs.size] = br_dumproof( f );
+        if ( roofs.size % 50 == 0 )
+            wait 0.05;
+    }
+    foreach ( r in strtok( "100 65 42 25 12 6", " " ) )
+    {
+        radius = level.br_startradius * int( r ) / 100;
+        seen = [];
+        total = [];
+        most = [];
+        over = 0;
+        for ( i = 0; i < 4; i++ )
+        {
+            seen[i] = 0;
+            total[i] = 0;
+            most[i] = 0;
+        }
+        for ( c = 0; c < 12; c++ )
+        {
+            center = level.br_center + anglestoforward( ( 0, randomint( 360 ), 0 ) ) * randomfloat( level.br_startradius - radius + 1 );
+            for ( all = 0; all < 2; all++ )
+            {
+                floors = undefined;
+                if ( all )
+                    floors = level.br_floors;
+                points = br_smokepoints( center, radius, floors );
+                most[all] = max( most[all], points.size );
+                if ( all )
+                    over += br_smokeover( points );
+                wait 0.05;
+                foreach ( i, f in level.br_floors )
+                {
+                    if ( abs( distance2d( f, center ) - radius ) > 60 )
+                        continue;
+                    k = all * 2 + roofs[i];
+                    total[k]++;
+                    seen[k] += br_smokeseen( f, points );
+                }
+                wait 0.05;
+            }
+        }
+        br_log( "smoketest;" + r + ";radius=" + int( radius ) + ";sky;roof=" + seen[1] + "/" + total[1] + ";open=" + seen[0] + "/" + total[0] + ";fx=" + most[0] + ";all;roof=" + seen[3] + "/" + total[3] + ";open=" + seen[2] + "/" + total[2] + ";fx=" + most[1] + ";over=" + over );
+    }
+    br_log( "smoketest;done" );
+}
+
+br_smokeover( points )
+{
+    n = 0;
+    foreach ( p in points )
+    {
+        if ( br_smokenear( level.br_floors, p, 150 ) )
+            continue;
+        foreach ( o in points )
+        {
+            if ( p[2] - o[2] >= 96 && distance2d( p, o ) < 150 )
+            {
+                n++;
+                break;
+            }
+        }
+    }
+    return n;
+}
+
+br_smokeseen( pos, points )
+{
+    foreach ( p in points )
+    {
+        if ( abs( p[2] - pos[2] ) < 96 && distance2d( p, pos ) < 250 && sighttracepassed( pos + ( 0, 0, 60 ), p + ( 0, 0, 40 ), 0, undefined ) )
+            return 1;
+    }
+    return 0;
 }
 
 // Writes to the log every place where a player or a supply drop can land (always

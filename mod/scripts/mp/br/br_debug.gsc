@@ -27,6 +27,7 @@
 //    drop [weapon or grenade] that item in front of you; without a name, random loot
 //    duptest [weapon]         the same weapon in the 5 rarities, in a row
 //    airdrop [here]           a supply drop in the zone, or 150 units ahead of you
+//    zone [radius]            the zone edge goes through you, facing out of it (600)
 //    start                    ends the deploy countdown
 //    nextmap                  loads the next map of the rotation
 //    alert supply|zone|left3|left2    shows that alert to everybody
@@ -128,6 +129,19 @@ br_chatcommands()
                 player br_stormhit( 1000 );
                 if ( isdefined( player ) )
                     player.br_stormdamage = undefined;
+                break;
+            // Lasts until the zone starts closing: use a long br_storm_firstwait
+            case "zone":
+                if ( !isdefined( level.br_stormradius ) )
+                    break;
+                radius = 600;
+                if ( args.size > 1 )
+                    radius = int( args[1] );
+                level.br_stormradius = radius;
+                level.br_stormcenter = player.origin - anglestoforward( ( 0, player getplayerangles()[1], 0 ) ) * radius;
+                br_updatestormfx();
+                br_setzonemap( 1, 0, level.br_stormcenter, radius, level.br_stormcenter, radius );
+                br_log( "zone;" + player.origin + ";radius=" + radius + ";smoke=" + level.br_wallfx.size );
                 break;
             case "start":
                 level.br_forcestart = 1;

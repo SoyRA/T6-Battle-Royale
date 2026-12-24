@@ -131,6 +131,26 @@ br_picklootpoints()
     br_log( "lootpoints;" + picked.size + ";nodes=" + nodes.size + ";gap=" + int( gap ) );
 }
 
+// Every place the bots' navigation reaches, on all floors: where the zone smoke has to be
+// seen (br_smokepoints). Takes a few seconds, spread over many frames.
+br_findfloors()
+{
+    floors = [];
+    work = 0;
+    foreach ( n in getallnodes() )
+    {
+        if ( n.type != "Path" )
+            continue;
+        if ( br_nodeconnected( n ) )
+            floors[floors.size] = n.origin;
+        work++;
+        if ( work % 10 == 0 )
+            wait 0.05;
+    }
+    level.br_floors = floors;
+    br_log( "floors;" + floors.size + ";nodes=" + work );
+}
+
 // Finds valid ground under the open sky at (x,y): where a player can land.
 // Returns undefined if there is none.
 br_groundpos( pos )

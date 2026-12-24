@@ -181,6 +181,8 @@ br_botzone()
             target = br_walkablepos( center );
         if ( isdefined( target ) )
             self addgoal( target, 64, 4, "br_zone" );
+        else
+            target = "none";    // for the log
         if ( instorm )
             br_log( "botstorm;" + self.name + ";pos=" + self.origin + ";target=" + target + ";hasgoal=" + self hasgoal( "br_zone" ) + ";enemy=" + self br_bothasenemy() );
     }

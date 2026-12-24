@@ -164,32 +164,114 @@ br_updatestormfx()
             fx delete();
     }
     level.br_wallfx = [];
-    if ( level.br_stormradius < 50 )
-        return;
-
-    // One point every ~90 units of edge (150 looks patchy), 64 at most
-    count = int( 6.2832 * level.br_stormradius / 90 );
-    if ( count < 12 )
-        count = 12;
-    if ( count > 64 )
-        count = 64;
-    step = 360 / count;
-    for ( i = 0; i < count; i++ )
+    foreach ( pos in br_smokepoints( level.br_stormcenter, level.br_stormradius, level.br_floors ) )
     {
-        dir = anglestoforward( ( 0, step * i, 0 ) );
-        pos = level.br_stormcenter + dir * level.br_stormradius;
-        // On the real ground at that point: a fixed height would leave it buried
-        // or floating depending on the area
-        top = ( pos[0], pos[1], level.br_maxspawnz + 600 );
-        trace = bullettrace( top, ( pos[0], pos[1], level.br_wallz - 300 ), 0, undefined );
-        if ( trace["fraction"] < 1 )
-            pos = trace["position"];
-        else
-            pos = ( pos[0], pos[1], level.br_wallz );
         fx = spawnfx( level.br_fx["wall"], pos );
         triggerfx( fx );
         level.br_wallfx[level.br_wallfx.size] = fx;
     }
+}
+
+// Where the smoke of a zone edge goes, 64 points at most: first every floor a player can
+// walk on ("floors", see br_findfloors), under a roof or not, and with what is left the
+// rest of the circle as seen from the sky (out of the play area, and roofs with no smoke
+// under them).
+br_smokepoints( center, radius, floors )
+{
+    points = [];
+    if ( radius < 50 )
+        return points;
+    if ( isdefined( floors ) )
+    {
+        spots = br_smokefloors( center, radius, floors );
+        // One point every ~90 units of edge (150 looks patchy), fewer if there are too many
+        gap = 90;
+        points = br_smokespread( spots, gap );
+        while ( points.size > 64 )
+        {
+            gap = gap * 1.15;
+            points = br_smokespread( spots, gap );
+        }
+    }
+
+    count = int( 6.2832 * radius / 90 );
+    if ( count < 12 )
+        count = 12;
+    step = 360 / count;
+    sky = [];
+    for ( i = 0; i < count; i++ )
+    {
+        pos = center + anglestoforward( ( 0, step * i, 0 ) ) * radius;
+        // On the real ground at that point: a fixed height would leave it buried
+        // or floating depending on the area
+        trace = bullettrace( ( pos[0], pos[1], level.br_maxspawnz + 600 ), ( pos[0], pos[1], level.br_wallz - 300 ), 0, undefined );
+        if ( trace["fraction"] < 1 )
+            pos = trace["position"];
+        else
+            pos = ( pos[0], pos[1], level.br_wallz );
+        if ( !br_smokenear( points, pos, 90 ) && !br_smokebelow( points, pos, 150 ) )
+            sky[sky.size] = pos;
+    }
+    left = 64 - points.size;
+    if ( left > sky.size )
+        left = sky.size;
+    for ( i = 0; i < left; i++ )
+        points[points.size] = sky[int( i * sky.size / left )];
+    return points;
+}
+
+// The points of the edge next to the given floors, each on its own floor
+br_smokefloors( center, radius, floors )
+{
+    spots = [];
+    foreach ( f in floors )
+    {
+        d = distance2d( f, center );
+        if ( d < 1 || abs( d - radius ) > 150 )
+            continue;
+        k = radius / d;
+        edge = ( center[0] + ( f[0] - center[0] ) * k, center[1] + ( f[1] - center[1] ) * k, f[2] );
+        // Past a wall it is another place, with its own floors
+        if ( br_wallfree( f + ( 0, 0, 40 ), edge + ( 0, 0, 40 ) ) < 1 )
+            continue;
+        trace = bullettrace( edge + ( 0, 0, 40 ), edge - ( 0, 0, 100 ), 0, undefined );
+        if ( trace["fraction"] > 0 && trace["fraction"] < 1 )
+            spots[spots.size] = trace["position"];
+    }
+    return spots;
+}
+
+// Leaves out the spots closer than "gap" to another one on the same floor
+br_smokespread( spots, gap )
+{
+    points = [];
+    foreach ( s in spots )
+    {
+        if ( !br_smokenear( points, s, gap ) )
+            points[points.size] = s;
+    }
+    return points;
+}
+
+br_smokenear( points, pos, dist )
+{
+    foreach ( p in points )
+    {
+        if ( abs( p[2] - pos[2] ) < 96 && distance2d( p, pos ) < dist )
+            return 1;
+    }
+    return 0;
+}
+
+// A roof over smoke that is already in the room below needs none of its own
+br_smokebelow( points, pos, dist )
+{
+    foreach ( p in points )
+    {
+        if ( pos[2] - p[2] >= 96 && distance2d( p, pos ) < dist )
+            return 1;
+    }
+    return 0;
 }
 
 br_stormplayerloop()

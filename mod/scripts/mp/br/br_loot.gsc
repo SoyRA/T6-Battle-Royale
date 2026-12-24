@@ -42,6 +42,7 @@ br_spawnallloot()
     }
     br_log( "loot spawned; items=" + level.br_items.size + "; points=" + level.br_lootpoints.size );
     level.br_lootready = 1;
+    br_findfloors();
 }
 
 br_spawnrandomloot( point )
