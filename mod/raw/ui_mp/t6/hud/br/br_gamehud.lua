@@ -99,3 +99,87 @@ BRHud.HookFeedWindow = function ()
 	end
 end
 pcall(BRHud.HookFeedWindow)
+
+-- TAB scoreboard (scoreboard.lua): its first column has the points that sort it,
+-- the place upside down (br_placementscore). Each row shows the place instead, or
+-- "Alive", and the column's title says so. The mode's name goes in the header, in
+-- place of the game's "Free-For-All". The game fills the rows with
+-- CoD.ScoreboardRow.setClient, which we wrap when the HUD is built: scoreboard.lua
+-- may load after this file.
+BRHud.SetRowPlace = function (Row)
+	local Parts = BRHud.Split(BRHud.Dvar("br_sb"), "|")
+	if Row.clientNum == nil or Parts[3] == nil or Row.columns == nil or Row.columns[1] == nil then
+		return
+	end
+	local Place = BRHud.Numbers(Parts[3])[Row.clientNum + 1] or -1
+	local Text = "-"
+	if Place > 0 then
+		Text = "#" .. Place
+	elseif Place == 0 then
+		Text = Parts[2]
+	end
+	Row.columns[1]:setText(Text)
+	-- The scoreboard itself is one or two levels up
+	local Board = Row:getParent()
+	for I = 1, 3 do
+		if Board == nil then
+			return
+		end
+		if Board.columnHeaderContainer ~= nil then
+			Board.columnHeaderContainer:getFirstChild():setText(Parts[1])
+			-- The game writes this title just before it fills the rows
+			local Map = UIExpression.TableLookup(nil, CoD.mapsTable, 0, BRHud.Dvar("ui_mapname"), 3)
+			if Parts[4] ~= nil and Board.headerTitle ~= nil and Map ~= nil and Map ~= "" then
+				Board.headerTitle:setText(Parts[4] .. " - " .. Engine.Localize(Map))
+			end
+			return
+		end
+		Board = Board:getParent()
+	end
+end
+
+BRHud.HookScoreboard = function ()
+	local Class = CoD.ScoreboardRow
+	if Class == nil or Class.setClient == nil or Class.BROriginalSetClient ~= nil then
+		return
+	end
+	local Original = Class.setClient
+	Class.BROriginalSetClient = Original
+	Class.setClient = function (Row, ...)
+		local Offset = Original(Row, ...)
+		if UIExpression.DvarString(nil, "g_gametype") == "dm" then
+			pcall(BRHud.SetRowPlace, Row)
+		end
+		return Offset
+	end
+end
+
+-- ESC menu (class.lua): under the map it writes the name and the description of the
+-- game's mode, which it asks for while it builds the menu. Only then, they are ours.
+BRHud.HookPauseMenu = function ()
+	local Original = LUI.createMenu.class
+	if Original == nil or BRHud.BROriginalPauseMenu ~= nil then
+		return
+	end
+	BRHud.BROriginalPauseMenu = Original
+	LUI.createMenu.class = function (...)
+		local Parts = BRHud.Split(BRHud.Dvar("br_sb"), "|")
+		if Parts[5] == nil or UIExpression.DvarString(nil, "g_gametype") ~= "dm" then
+			return Original(...)
+		end
+		local Name, Description = UIExpression.GametypeName, UIExpression.GametypeDescription
+		pcall(function ()
+			UIExpression.GametypeName = function () return string.upper(Parts[4]) end
+			UIExpression.GametypeDescription = function () return Parts[5] end
+		end)
+		local Ok, Menu = pcall(Original, ...)
+		pcall(function ()
+			UIExpression.GametypeName = Name
+			UIExpression.GametypeDescription = Description
+		end)
+		if Ok then
+			return Menu
+		end
+		return Original(...)
+	end
+end

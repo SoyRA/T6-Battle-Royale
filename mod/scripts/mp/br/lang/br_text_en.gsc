@@ -37,7 +37,7 @@ br_text_en()
     br_settext( "en", "alive", "ALIVE: %1 / %2" );
     br_settext( "en", "alive_lobby", "PLAYERS: %1" );
     br_settext( "en", "kills", "KILLS: %1" );
-    br_settext( "en", "danger_zone", "DANGER ZONE" );
+    br_settext( "en", "mode_title", "BATTLE ROYALE" );
     br_settext( "en", "outside_zone", "OUTSIDE THE ZONE" );
     br_settext( "en", "outside_dist", "Distance: %1 m" );
     br_settext( "en", "att_needprimary", "Equip a primary weapon to use the attachment." );
@@ -109,6 +109,10 @@ br_text_en()
     br_settext( "en", "inv_next", "Next" );
     br_settext( "en", "inv_drop", "Drop" );
     br_settext( "en", "inv_close", "Close" );
+    br_settext( "en", "sb_place", "Place" );
+    br_settext( "en", "sb_alive", "Alive" );
+    br_settext( "en", "sb_mode", "Battle Royale" );
+    br_settext( "en", "sb_about", "Find weapons and armor, stay out of the red zone and outlive everyone." );
     br_settext( "en", "deploy_key", "CLICK" );
     br_settext( "en", "deploy_hint", "to choose where to land" );
 }

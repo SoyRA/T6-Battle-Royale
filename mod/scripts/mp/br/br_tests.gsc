@@ -483,6 +483,7 @@ br_invtest()
         pos = bot br_debugdroppos();
         br_invcheck( abs( pos[2] - bot.origin[2] ) < 40 && distance2d( pos, bot.origin ) < 62 && bullettracepassed( bot geteye(), pos + ( 0, 0, 8 ), 0, bot ), "drop at " + pos + " from " + bot.origin );
     }
+    br_log( "invtest;places;" + br_placelist() );
     br_log( "invtest;done;checks=" + level.br_invchecks + ";bad=" + level.br_invbad );
 }
 

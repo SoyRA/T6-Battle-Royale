@@ -330,6 +330,7 @@ br_refreshplacement()
     }
     if ( level.br_startcount > 0 )
         br_log( "pts" + line );
+    br_sendplaces();
 }
 
 br_setplacementscores()

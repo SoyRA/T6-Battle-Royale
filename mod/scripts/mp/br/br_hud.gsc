@@ -353,7 +353,7 @@ br_refreshlanghud()
     if ( level.br_gameover )
         on = "0";
     self setclientdvars( "br_hp_me", self getentitynumber(), "br_hp_name", self.name, "br_hp_max", level.br_maxhealth + " " + level.br_maxarmor, "br_hp_list", br_hplist() );
-    self setclientdvars( "br_hz_on", on, "br_hz_title", self br_pt( "danger_zone" ), "br_hz_label", self br_pt( level.br_stormlabelkey ), "br_hz_alive", self br_alivetext(), "br_hz_kills", self br_ptf( "kills", self.br_kills ), "br_hz_kfmt", self br_ptf( "kills", "#" ), "br_hz_klist", br_killlist() );
+    self setclientdvars( "br_hz_on", on, "br_hz_title", self br_pt( "mode_title" ), "br_hz_label", self br_pt( level.br_stormlabelkey ), "br_hz_alive", self br_alivetext(), "br_hz_kills", self br_ptf( "kills", self.br_kills ), "br_hz_kfmt", self br_ptf( "kills", "#" ), "br_hz_klist", br_killlist() );
     self br_sendzonetimer();
     self br_sendzonemap();
     self setclientdvar( "br_mm", level.br_mapcorners );
@@ -363,6 +363,7 @@ br_refreshlanghud()
     // again if needed.
     self setclientdvars( "br_out", "", "br_hint", "" );
     self br_sendinventory();
+    self br_sendplacesto( br_placelist() );
     self.br_lookitem = undefined;
 
     names = "";
@@ -379,6 +380,49 @@ br_refreshlanghud()
 
     if ( isdefined( self.br_spectatekey ) && isdefined( self.br_hud_spectate ) )
         self.br_hud_spectate settext( self br_pt( self.br_spectatekey ) );
+}
+
+// For the TAB scoreboard: "title|alive|place place ...|mode|description" by client number. 0: still
+// alive; -1: not in this match (lobby, joined late).
+br_sendplaces()
+{
+    list = br_placelist();
+    foreach ( p in level.players )
+        p br_sendplacesto( list );
+}
+
+br_sendplacesto( list )
+{
+    if ( !self is_bot() )
+        self setclientdvar( "br_sb", br_plain( self br_pt( "sb_place" ) ) + "|" + br_plain( self br_pt( "sb_alive" ) ) + "|" + list + "|" + br_plain( self br_pt( "sb_mode" ) ) + "|" + br_plain( self br_pt( "sb_about" ) ) );
+}
+
+br_placelist()
+{
+    places = [];
+    top = -1;
+    foreach ( p in level.players )
+    {
+        n = p getentitynumber();
+        places[n] = -1;
+        if ( isdefined( p.br_place ) )
+            places[n] = p.br_place;
+        else if ( isdefined( p.br_state ) && p.br_state == "alive" )
+            places[n] = 0;
+        if ( n > top )
+            top = n;
+    }
+    s = "";
+    for ( i = 0; i <= top; i++ )
+    {
+        if ( i > 0 )
+            s += " ";
+        if ( isdefined( places[i] ) )
+            s += places[i];
+        else
+            s += "-1";
+    }
+    return s;
 }
 
 br_updatealivecount()

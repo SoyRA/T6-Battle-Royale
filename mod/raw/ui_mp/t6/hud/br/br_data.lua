@@ -2,7 +2,7 @@
 -- It comes from the server as client dvars (br_hud.gsc), texts already in the
 -- player's language:
 --   br_hz_on      "1" show / "0" hide the zone panel
---   br_hz_title   "DANGER ZONE"
+--   br_hz_title   "BATTLE ROYALE"
 --   br_hz_label   "ZONE CLOSES IN:" ...
 --   br_hz_timer   "seq ms_left ms_total mode" (mode 0 hidden, 1 white, 2 red);
 --                 counted down here, so the server sends it once per phase
@@ -29,6 +29,9 @@
 --                 severity info / warn / bang picks the icon and the color
 --   br_zm, br_mm  the zone and the corners of the map image (see
 --                 br_zonemap.lua)
+--   br_sb         "Place|Alive|0 3 -1 ...|Battle Royale|Find...": titles, place of every
+--                 player by client number (0 alive, -1 not in this match), name and
+--                 description of the mode, for TAB and the ESC menu
 --   br_dep        "CLICK|to choose where to land": line under the deploy map
 --   br_hud_key    "match send": sent last in each full send; tells this match's
 --                 data from the last one's (BRHud.Fresh)
@@ -61,6 +64,7 @@ BRHud.MatchDefaults = {
 	br_hz_klist = "",
 	br_hint = "",
 	br_inv = "",
+	br_sb = "",
 	br_out = "",
 	br_zm = "",
 }

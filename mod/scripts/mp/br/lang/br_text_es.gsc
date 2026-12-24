@@ -37,7 +37,7 @@ br_text_es()
     br_settext( "es", "alive", "VIVOS: %1 / %2" );
     br_settext( "es", "alive_lobby", "JUGADORES: %1" );
     br_settext( "es", "kills", "BAJAS: %1" );
-    br_settext( "es", "danger_zone", "ZONA DE PELIGRO" );
+    br_settext( "es", "mode_title", "BATALLA CAMPAL" );
     br_settext( "es", "outside_zone", "FUERA DE LA ZONA" );
     br_settext( "es", "outside_dist", "Distancia: %1 m" );
     br_settext( "es", "att_needprimary", "Equipa un arma principal para usar el accesorio." );
@@ -109,6 +109,10 @@ br_text_es()
     br_settext( "es", "inv_next", "Siguiente" );
     br_settext( "es", "inv_drop", "Soltar" );
     br_settext( "es", "inv_close", "Cerrar" );
+    br_settext( "es", "sb_place", "Puesto" );
+    br_settext( "es", "sb_alive", "Vivo" );
+    br_settext( "es", "sb_mode", "Batalla campal" );
+    br_settext( "es", "sb_about", "Busca armas y blindaje, no pises la zona roja y sobrevive a todos." );
     br_settext( "es", "deploy_key", "CLIC" );
     br_settext( "es", "deploy_hint", "para elegir donde caer" );
 }

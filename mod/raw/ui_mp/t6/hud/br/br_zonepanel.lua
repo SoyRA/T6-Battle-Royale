@@ -1,6 +1,6 @@
 -- Battle Royale HUD: the zone panel. Module of brhud.lua.
 -- Under the minimap and as wide as it:
---   title strip    "DANGER ZONE"
+--   title strip    "BATTLE ROYALE"
 --   black panel    warning icon, label, countdown / line / skull, progress bar
 --   blue strip     person icon, alive count, kills
 
