@@ -20,18 +20,17 @@ BRHud.NewPlayerPanel = function (Controller)
 	Panel.name = BRHud.Text(Panel, 22, -22, 0, 13, LUI.Alignment.Center)
 
 	-- Spectating: switch player buttons (left and right click) pinned to the
-	-- panel's edges, so a long name never moves or covers them. Own icons: the
-	-- game's ^BBUTTON_MOUSE_LEFT^ glyphs do not draw in our texts.
+	-- panel's edges, so a long name never moves or covers them. The game's own
+	-- drawings, by the names its key prompts use: the ones of the menus
+	-- (^BBUTTON_MOUSE_LEFT^) do not draw in the HUD.
 	-- Always the mouse: the game switches with those two buttons whatever they are
 	-- bound to, not with the keys that fire and aim.
 	Panel.switch = LUI.UIElement.new()
 	Panel.switch:setLeftRight(true, true, 0, 0)
 	Panel.switch:setTopBottom(true, false, 0, 13)
 	Panel:addElement(Panel.switch)
-	BRHud.Icon(Panel.switch, "br_hud_mouse", 2, 0, 13, 1, 1, 1)
-	BRHud.Icon(Panel.switch, "br_hud_mousel", 2, 0, 13, 0.94, 0.49, 0.11)
-	BRHud.Icon(Panel.switch, "br_hud_mouse", W - 15, 0, 13, 1, 1, 1)
-	BRHud.Icon(Panel.switch, "br_hud_mouser", W - 15, 0, 13, 0.94, 0.49, 0.11)
+	BRHud.Text(Panel.switch, 2, -2, 0, 13):setText("^BmouseButtonLeft^")
+	BRHud.Text(Panel.switch, 2, -2, 0, 13, LUI.Alignment.Right):setText("^BmouseButtonRight^")
 	Panel.switch:setAlpha(0)
 
 	BRHud.Rect(Panel, 0, 0, 15, BRHud.PanelHeight, 0, 0, 0, 0.6)
