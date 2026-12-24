@@ -90,7 +90,26 @@ br_droppos( center, radius )
         // also accept roofs and areas outside the playable map
         ground = br_walkablepos( center + ( off[0], off[1], 0 ) );
     }
-    return ground;
+    if ( isdefined( ground ) || !isdefined( level.br_floors ) )
+        return ground;
+
+    // Mostly roofs, or out of the play area: one of the floors of the circle instead,
+    // the first one found open to the sky. If there is none, one under a roof, which
+    // the crate goes through: better than no supply drop.
+    left = [];
+    foreach ( f in level.br_floors )
+    {
+        if ( distance2d( f, center ) < radius * 0.8 )
+            left[left.size] = f;
+    }
+    left = array_randomize( left );
+    foreach ( f in left )
+    {
+        ground = br_groundpos( f );
+        if ( isdefined( ground ) && abs( ground[2] - f[2] ) < 24 )
+            return ground;
+    }
+    return br_randomfloor( center, radius * 0.8, level.br_floors );
 }
 
 br_opencrate( crate )

@@ -1183,6 +1183,7 @@ br_zonetestcheck( from, to, center, radius )
 //   dry     circles before the last one with no floor in their inner half
 //   out     circles that are not whole inside the one before
 //   nodrop  supply drops (two per match) with no place to land
+//   indoor  supply drops that land under a roof, for lack of a better place
 //   spots, most   the play area is cut in squares of an eighth of the first radius: how many
 //           of them got a last center, and the most times one of them did
 //   dist    from the last center to the map's, on average (100: the first radius)
@@ -1214,6 +1215,7 @@ br_circletest()
         dry = 0;
         out = 0;
         nodrop = 0;
+        indoor = 0;
         most = 0;
         dist = 0;
         spots = [];
@@ -1231,8 +1233,17 @@ br_circletest()
                     dry++;
                 center = next;
                 radius = nextradius;
-                if ( ( i == 1 || i == 3 ) && !isdefined( br_droppos( center, radius ) ) )
+                if ( i != 1 && i != 3 )
+                    continue;
+                drop = br_droppos( center, radius );
+                if ( !isdefined( drop ) )
+                {
                     nodrop++;
+                    continue;
+                }
+                sky = br_groundpos( drop );
+                if ( !isdefined( sky ) || abs( sky[2] - drop[2] ) >= 24 )
+                    indoor++;
             }
             if ( !br_circleground( center ) )
             {
@@ -1250,7 +1261,7 @@ br_circletest()
             dist += distance2d( center, level.br_center ) / level.br_startradius / 2;
             wait 0.05;
         }
-        br_log( "circletest;" + name + ";n=200;off=" + off + ";far=" + far + ";dry=" + dry + ";out=" + out + ";nodrop=" + nodrop + ";spots=" + spots.size + ";cells=" + cells.size + ";most=" + most + ";dist=" + int( dist ) );
+        br_log( "circletest;" + name + ";n=200;off=" + off + ";far=" + far + ";dry=" + dry + ";out=" + out + ";nodrop=" + nodrop + ";spots=" + spots.size + ";cells=" + cells.size + ";most=" + most + ";dist=" + int( dist ) + ";indoor=" + indoor );
     }
     br_log( "circletest;done" );
 }
