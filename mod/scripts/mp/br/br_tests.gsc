@@ -17,6 +17,8 @@
 //    br_testairdrops N    N supply drops right after the deploy
 //    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
 //    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
+//    br_dmgtestpart 1-4   only a part of it, to run them at once on several servers:
+//                         1 and 2 guns, 3 melee and dropped grenades, 4 used throwables
 //    br_dumpmap 1         map data for tools/draw_map.py
 //    br_bottrace 1        what drives each bot, twice a second
 //    br_itemiconsbots 1   bots get the item markers too
@@ -1347,6 +1349,8 @@ br_dmgtest()
     a setorigin( spot + dir * 200 + ( 0, 0, 8 ) );
     wait 1;
 
+    part = getdvarintdefault( "br_dmgtestpart", 0 );    // 0: everything
+
     // --- Guns: torso at every distance, every body part at 5 and 40 m ---
     dists = strtok( "1 3 5 8 10 13 15 18 20 23 25 28 30 35 40 45 50 60 75 90 105", " " );
     // tag:height offset (the head tag sits low: aim above it too)
@@ -1363,6 +1367,19 @@ br_dmgtest()
             if ( br_dmgtestallowed( base, att ) )
                 guns[guns.size] = base + "+" + att;
         }
+    }
+    if ( part )
+    {
+        // The guns of this part: every other one, or none
+        mine = [];
+        foreach ( i, w in guns )
+        {
+            if ( i % 2 == part - 1 )
+                mine[mine.size] = w;
+        }
+        guns = [];
+        if ( part <= 2 )
+            guns = mine;
     }
     br_log( "dmgtest;guns;" + guns.size );
     // Legendary everything: the log shows the rarity bonus of each hit
@@ -1386,6 +1403,8 @@ br_dmgtest()
     // --- Which distance counts: where the bullet starts or where the shooter is ---
     foreach ( w in strtok( "fiveseven_mp mp7_mp scar_mp", " " ) )
     {
+        if ( part > 1 )
+            break;
         br_dmgtestfire( a, b, w, "j_spine4", 5, dir, 60 );
         br_dmgtestfire( a, b, w, "j_spine4", 60, dir, 5 );
         br_dmgtestfire( a, b, w, "j_spine4", 5, dir );
@@ -1397,6 +1416,8 @@ br_dmgtest()
     applies = strtok( "mp7_mp:j_spine4:3 fiveseven_mp:j_spine4:3 scar_mp:j_knee_le:10 870mcs_mp:j_spine4:20", " " );
     foreach ( s in applies )
     {
+        if ( part > 1 )
+            break;
         parts = strtok( s, ":" );
         b.health = b.maxhealth;
         before = b.health;
@@ -1416,6 +1437,8 @@ br_dmgtest()
     }
     foreach ( w in melee )
     {
+        if ( part && part != 3 )
+            break;
         for ( n = 0; n < 2; n++ )
             br_dmgtestmelee( a, b, dir, w );
     }
@@ -1425,6 +1448,8 @@ br_dmgtest()
     gdists = strtok( "0.5 1.5 3 4.5 6 8", " " );
     foreach ( s in magic )
     {
+        if ( part && part != 3 )
+            break;
         parts = strtok( s, ":" );
         foreach ( d in gdists )
         {
@@ -1440,6 +1465,8 @@ br_dmgtest()
     thrown = strtok( "satchel_charge_mp:1 claymore_mp:1 bouncingbetty_mp:1 hatchet_mp:1 proximity_grenade_mp:2 frag_grenade_mp:1", " " );
     foreach ( s in thrown )
     {
+        if ( part && part != 4 )
+            break;
         parts = strtok( s, ":" );
         foreach ( d in strtok( "3 6", " " ) )
             br_dmgtestthrow( a, b, dir, spot, parts[0], int( d ), int( parts[1] ) );
