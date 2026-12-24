@@ -7,6 +7,7 @@
 //    br_selftest 1        a player gets every weapon, attachment, perk and throwable
 //    br_swaptest 1        weapon swap when the held one has attachments
 //    br_racetest 1        two bots pick up the same weapon on the same frame
+//    br_perktest 1        Specialist: chance in supply drops, pickup and death (2 bots)
 //    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
 //    br_smoketest 1       can the smoke of the zone edge be seen on every floor?
 //    br_zonetest 1        do bots always find a place to walk to inside the zone?
@@ -67,6 +68,8 @@ br_testsplaying()
         level thread br_racetest();
     if ( getdvarintdefault( "br_hazardtest", 0 ) )
         level thread br_hazardtest();
+    if ( getdvarintdefault( "br_perktest", 0 ) )
+        level thread br_perktest();
     if ( getdvarintdefault( "br_loottest", 0 ) )
         level thread br_loottest();
     if ( getdvarintdefault( "br_dmgtest", 0 ) )
@@ -88,7 +91,7 @@ br_testsdeployed()
         self thread br_swaptest();
         busy = 1;
     }
-    else if ( getdvarintdefault( "br_racetest", 0 ) || getdvarintdefault( "br_dmgtest", 0 ) || getdvarintdefault( "br_loottest", 0 ) )
+    else if ( getdvarintdefault( "br_racetest", 0 ) || getdvarintdefault( "br_perktest", 0 ) || getdvarintdefault( "br_dmgtest", 0 ) || getdvarintdefault( "br_loottest", 0 ) )
         busy = 1;
     if ( getdvarintdefault( "br_selftest", 0 ) && !isdefined( level.br_selftestrunning ) )
     {
@@ -406,6 +409,87 @@ br_racecount( base )
             n++;
     }
     return n;
+}
+
+// Items of a type that did not exist when the test started
+br_countnew( type )
+{
+    n = 0;
+    foreach ( item in level.br_items )
+    {
+        if ( isdefined( item ) && !isdefined( item.br_baseline ) && item.br_type == type )
+            n++;
+    }
+    return n;
+}
+
+br_missingspecialties()
+{
+    missing = "";
+    foreach ( key in level.br_perklist )
+    {
+        foreach ( s in level.br_perks[key].specialties )
+        {
+            if ( !self hasperk( s ) )
+                missing = missing + s + " ";
+        }
+    }
+    return missing;
+}
+
+// Supply drops with a chance of 0, the one of the server and 100; then a bot that already
+// has one perk picks Specialist up and dies, and another one dies with all the perks but one
+br_perktest()
+{
+    level endon( "game_ended" );
+    wait 4;
+    a = level.br_alive[0];
+    b = level.br_alive[1];
+    a freezecontrols( 1 );
+    b freezecontrols( 1 );
+    br_testbaseline();
+    chance = level.br_specialist;
+    foreach ( c in strtok( "0 " + chance + " 100", " " ) )
+    {
+        level.br_specialist = int( c );
+        found = 0;
+        armor = 0;
+        for ( i = 0; i < 200; i++ )
+        {
+            br_cratecontents( a.origin );
+            found = found + br_countnew( "specialist" );
+            armor = armor + br_countnew( "armor" );
+            br_selftestcleanup();
+            if ( i % 5 == 0 )
+                wait 0.05;
+        }
+        br_log( "perktest;chance=" + c + ";crates=200;specialist=" + found + ";armor=" + armor );
+    }
+    level.br_specialist = chance;
+
+    a br_giveperk( level.br_perklist[0] );
+    br_log( "perktest;before;owned=" + a.br_perksowned.size + ";wants=" + a br_botwants( br_spawnspecialistitem( a.origin ) ) + ";missing=" + a br_missingspecialties() );
+    br_selftestcleanup();
+    a br_pickup( br_spawnspecialistitem( a.origin ) );
+    wait 0.1;
+    br_log( "perktest;after;owned=" + a.br_perksowned.size + "/" + level.br_perklist.size + ";missing=" + a br_missingspecialties() + ";left=" + br_countnew( "specialist" ) );
+    item = br_spawnspecialistitem( a.origin );
+    perk = br_spawnperkitem( a.origin, level.br_perklist[1] );
+    wants = a br_botwants( item ) + a br_botwants( perk );
+    a br_pickup( item );
+    a br_pickup( perk );
+    wait 0.1;
+    br_log( "perktest;again;wants=" + wants + ";refused=" + ( br_countnew( "specialist" ) + br_countnew( "perk" ) ) );
+    br_selftestcleanup();
+
+    for ( i = 1; i < level.br_perklist.size; i++ )
+        b br_giveperk( level.br_perklist[i] );
+    b br_dropeverything();
+    br_log( "perktest;dropall_but_one;specialist=" + br_countnew( "specialist" ) + ";perks=" + br_countnew( "perk" ) + "/" + ( level.br_perklist.size - 1 ) );
+    br_selftestcleanup();
+    a br_dropeverything();
+    br_log( "perktest;drop_all;specialist=" + br_countnew( "specialist" ) + ";perks=" + br_countnew( "perk" ) + ";owned=" + a.br_perksowned.size );
+    br_log( "perktest;done" );
 }
 
 // =====================================================================

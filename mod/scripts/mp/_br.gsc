@@ -87,6 +87,8 @@ br_initsettings()
     level.br_stormscalar  = getdvarfloatdefault( "br_storm_scalar", 0.85 );
     // Countdown beeps (one a second) before each zone closing
     level.br_stormbeeps   = getdvarintdefault( "br_storm_beeps", 5 );
+    // Chance (%) that a supply drop brings Specialist, every perk in one item
+    level.br_specialist   = getdvarintdefault( "br_specialist", 25 );
     level.br_maxhealth    = 125;
     level.br_maxarmor     = 200;
     level.br_maxsticks    = 3;

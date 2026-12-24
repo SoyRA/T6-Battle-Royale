@@ -55,6 +55,9 @@ br_text_es()
     br_settext( "es", "armor_max", "Blindaje al maximo." );
     br_settext( "es", "medkits_max", "Botiquines al maximo." );
     br_settext( "es", "perk_owned", "Ya tienes esa ventaja." );
+    br_settext( "es", "specialist_item", "Especialista: todas las ventajas" );
+    br_settext( "es", "specialist_gained", "^3Especialista^7: tienes todas las ventajas" );
+    br_settext( "es", "specialist_owned", "Ya tienes todas las ventajas." );
     br_settext( "es", "zone_closes_in", "CIERRE DE LA ZONA:" );
     br_settext( "es", "zone_closing", "LA ZONA SE CIERRA:" );
     br_settext( "es", "zone_closed", "ZONA CERRADA" );

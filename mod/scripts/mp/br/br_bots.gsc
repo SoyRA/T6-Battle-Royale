@@ -362,6 +362,8 @@ br_botwants( item )
             return self.br_sticks < level.br_maxsticks;
         case "perk":
             return !isdefined( self.br_perksowned[item.br_perk] );
+        case "specialist":
+            return !self br_hasallperks();
         case "attachment":
             return isdefined( self.br_slots[0] ) || isdefined( self.br_slots[1] );
         case "throwable":

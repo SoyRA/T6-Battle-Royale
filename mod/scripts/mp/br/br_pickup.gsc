@@ -160,6 +160,15 @@ br_pickup( item )
             self br_giveperk( item.br_perk );
             br_deleteitem( item );
             break;
+        case "specialist":
+            if ( self br_hasallperks() )
+            {
+                self br_notice( "specialist_owned" );
+                return;
+            }
+            self br_givespecialist();
+            br_deleteitem( item );
+            break;
         case "attachment":
             if ( self br_giveattachment( item.br_attachment ) )
                 br_deleteitem( item );

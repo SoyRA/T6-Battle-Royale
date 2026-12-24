@@ -340,11 +340,30 @@ br_giveattachment( att )
     return 1;
 }
 
-br_giveperk( key )
+br_addspecialties( key )
 {
     foreach ( s in level.br_perks[key].specialties )
         self setperk( s );
     self.br_perksowned[key] = 1;
+}
+
+// Specialist: every perk of the mode at once
+br_givespecialist()
+{
+    foreach ( key in level.br_perklist )
+        self br_addspecialties( key );
+    self playlocalsound( "mpl_flag_pickup_plr" );
+    self iprintln( self br_pt( "specialist_gained" ) );
+}
+
+br_hasallperks()
+{
+    return self.br_perksowned.size >= level.br_perklist.size;
+}
+
+br_giveperk( key )
+{
+    self br_addspecialties( key );
     self playlocalsound( "mpl_flag_pickup_plr" );
     self iprintln( self br_ptf( "perk_gained", self br_pt( level.br_perks[key].name ) ) );
 }
@@ -558,8 +577,14 @@ br_dropeverything()
         br_tossitem( br_spawnarmoritem( origin, self.br_armor ) );
     for ( i = 0; i < self.br_sticks; i++ )
         br_tossitem( br_spawnhealthitem( origin ) );
-    foreach ( key, v in self.br_perksowned )
-        br_tossitem( br_spawnperkitem( origin, key ) );
+    // All of them go in one item, not in a pile of nine
+    if ( self br_hasallperks() )
+        br_tossitem( br_spawnspecialistitem( origin ) );
+    else
+    {
+        foreach ( key, v in self.br_perksowned )
+            br_tossitem( br_spawnperkitem( origin, key ) );
+    }
     if ( isdefined( self.br_lethal ) && self hasweapon( self.br_lethal ) && self getweaponammoclip( self.br_lethal ) > 0 )
         br_tossitem( br_spawnthrowableitem( origin, self.br_lethal, self getweaponammoclip( self.br_lethal ) ) );
     if ( isdefined( self.br_tactical ) && self hasweapon( self.br_tactical ) && self getweaponammoclip( self.br_tactical ) > 0 )

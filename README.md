@@ -115,6 +115,7 @@ Server dvars. Set them in the server's configuration, or in the console before s
 | `br_storm_shrinktime` | `45` | Seconds the first closing takes |
 | `br_storm_scalar` | `0.85` | Each phase lasts this much of the one before |
 | `br_storm_beeps` | `5` | Beeps before the zone closes, one per second |
+| `br_specialist` | `25` | Chance (%) that a supply drop brings Specialist, every perk in one item. `0` for never |
 | `br_dmgscale` | `1` | Multiplies the damage of guns |
 | `br_allowxp` | `0` | `1` gives XP, ranks and unlocks as in a normal match |
 | `br_lang` | `en` | Language (`en`, `es`) until the game of a player tells its own. Languages without a translation use English |

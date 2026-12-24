@@ -709,6 +709,8 @@ br_itemcolor( item )
             return ( 0.2, 0.9, 0.2 );
         case "perk":
             return ( 1, 0.55, 0.1 );
+        case "specialist":
+            return br_raritycolor( 4 );
         case "attachment":
             return ( 0.2, 1, 1 );
         case "throwable":

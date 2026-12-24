@@ -25,6 +25,7 @@
 //  CHAT COMMANDS (only with br_debug 1; uses Plutonium's "say" notify)
 //    pos                      your position and angles (screen and log)
 //    drop [weapon or grenade] that item in front of you; without a name, random loot
+//    drop specialist          the Specialist item (every perk)
 //    duptest [weapon]         the same weapon in the 5 rarities, in a row
 //    airdrop [here]           a supply drop in the zone, or 150 units ahead of you
 //    zone [radius]            the zone edge goes through you, facing out of it (600)
@@ -60,6 +61,8 @@ br_chatcommands()
                 // "drop hatchet_mp", "drop willy_pete_mp"...: a lethal or tactical
                 else if ( args.size > 1 && ( isdefined( level.br_lethals[args[1]] ) || isdefined( level.br_tacticals[args[1]] ) ) )
                     br_spawnthrowableitem( player.origin + anglestoforward( player getplayerangles() ) * 60, args[1], 2 );
+                else if ( args.size > 1 && args[1] == "specialist" )
+                    br_spawnspecialistitem( player.origin + anglestoforward( player getplayerangles() ) * 60 );
                 else
                     br_spawnrandomloot( player.origin + anglestoforward( player getplayerangles() ) * 60 );
                 break;

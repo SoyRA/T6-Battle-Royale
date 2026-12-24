@@ -55,6 +55,9 @@ br_text_en()
     br_settext( "en", "armor_max", "Armor is at maximum." );
     br_settext( "en", "medkits_max", "Medkits are at maximum." );
     br_settext( "en", "perk_owned", "You already have that perk." );
+    br_settext( "en", "specialist_item", "Specialist: all perks" );
+    br_settext( "en", "specialist_gained", "^3Specialist^7: you have all the perks" );
+    br_settext( "en", "specialist_owned", "You already have all the perks." );
     br_settext( "en", "zone_closes_in", "ZONE CLOSES IN:" );
     br_settext( "en", "zone_closing", "ZONE CLOSING:" );
     br_settext( "en", "zone_closed", "ZONE CLOSED" );

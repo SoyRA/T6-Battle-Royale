@@ -247,6 +247,12 @@ br_spawnperkitem( pos, perk )
     return item;
 }
 
+// Every perk in one item, only from supply drops
+br_spawnspecialistitem( pos )
+{
+    return br_newitem( pos, level.br_itemmodel["perk"], "specialist", "specialist_item" );
+}
+
 br_spawnattachmentitem( pos, attachment )
 {
     item = br_newitem( pos, level.br_itemmodel["attachment"], "attachment", level.br_attachments[attachment] );

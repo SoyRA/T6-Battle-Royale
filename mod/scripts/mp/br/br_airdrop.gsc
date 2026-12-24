@@ -123,10 +123,19 @@ br_opencrate( crate )
     origin = crate.br_floor;
     br_deleteitem( crate );
     playfx( level.br_fx["impact"], origin );
+    br_cratecontents( origin );
+}
+
+br_cratecontents( origin )
+{
     br_spawnarmoritem( origin, 100 );
     br_spawnhealthitem( br_sidepos( origin, 40 ) );
     base = undefined;
     while ( !isdefined( base ) || level.br_weapons[base].tier == 0 )
         base = level.br_weaponlist[randomint( level.br_weaponlist.size )];
     br_spawnweaponitem( br_sidepos( origin, 40 ), base, 4, weaponclipsize( base ), weaponclipsize( base ) * 2 );
+    specialist = randomint( 100 ) < level.br_specialist;
+    if ( specialist )
+        br_spawnspecialistitem( br_sidepos( origin, 40 ) );
+    br_log( "crate;" + base + ";specialist=" + specialist );
 }
