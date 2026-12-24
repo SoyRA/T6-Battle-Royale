@@ -354,6 +354,7 @@ br_givespecialist()
         self br_addspecialties( key );
     self playlocalsound( "mpl_flag_pickup_plr" );
     self iprintln( self br_pt( "specialist_gained" ) );
+    br_log( "specialist;" + self.name );
 }
 
 br_hasallperks()
