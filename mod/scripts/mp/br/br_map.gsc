@@ -132,7 +132,8 @@ br_picklootpoints()
 }
 
 // Every place the bots' navigation reaches, on all floors: where the zone smoke has to be
-// seen (br_smokepoints). Takes a few seconds, spread over many frames.
+// seen (br_smokepoints) and where bots can walk to (br_floorinside). Takes a few seconds,
+// spread over many frames.
 br_findfloors()
 {
     floors = [];
@@ -346,6 +347,54 @@ br_walkablepos( pos )
             return g;
     }
     return undefined;
+}
+
+// Where somebody at "from" can walk to, on any floor, to get inside a circle: well inside
+// it, on their side and preferably at their height. With no floor that far in (a tiny
+// circle, or one out of the play area), the closest one to its center. Unlike
+// br_walkablepos, a roof over the circle does not matter.
+br_floorinside( center, radius, from )
+{
+    ideal = vectornormalize( ( from[0] - center[0], from[1] - center[1], 0 ) ) * ( radius * 0.4 );
+    ideal = ( center[0] + ideal[0], center[1] + ideal[1], from[2] );
+    if ( !isdefined( level.br_floors ) || level.br_floors.size == 0 )
+    {
+        // br_findfloors has not finished
+        pos = br_walkablepos( ideal );
+        if ( !isdefined( pos ) )
+            pos = br_walkablepos( center );
+        return pos;
+    }
+    scores = [];
+    foreach ( f in level.br_floors )
+    {
+        d = distance2d( f, center );
+        if ( d < radius * 0.5 )
+            scores[scores.size] = distance( f, ideal );
+        else
+            scores[scores.size] = 100000 + d;
+    }
+    first = undefined;
+    for ( t = 0; t < 8 && t < scores.size; t++ )
+    {
+        best = 0;
+        for ( i = 1; i < scores.size; i++ )
+        {
+            if ( scores[i] < scores[best] )
+                best = i;
+        }
+        node = level.br_floors[best];
+        if ( !isdefined( first ) )
+            first = node;
+        // Next to a kill volume, or no path from here: try the next one
+        pos = br_floorpos( node );
+        if ( isdefined( pos ) && abs( pos[2] - node[2] ) < 48 && findpath( from, pos, undefined, 0, 1 ) )
+            return pos;
+        scores[best] = 999999;
+    }
+    // None passed (there is no path from the air, for example). Every floor has a path
+    // from the map's spawns, so the best one will do.
+    return first;
 }
 
 // Ground of a navigation node where a player can land. Undefined unless it passes

@@ -9,6 +9,7 @@
 //    br_racetest 1        two bots pick up the same weapon on the same frame
 //    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
 //    br_smoketest 1       can the smoke of the zone edge be seen on every floor?
+//    br_zonetest 1        do bots always find a place to walk to inside the zone?
 //    br_testairdrops N    N supply drops right after the deploy
 //    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
 //    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
@@ -50,6 +51,8 @@ br_testsinit()
         level thread br_dumpmap();
     if ( getdvarintdefault( "br_smoketest", 0 ) )
         level thread br_smoketest();
+    if ( getdvarintdefault( "br_zonetest", 0 ) )
+        level thread br_zonetest();
 }
 
 // From br_lobbyflow(), once everybody has landed
@@ -719,6 +722,94 @@ br_smokeseen( pos, points )
             return 1;
     }
     return 0;
+}
+
+// Where a bot out of the zone would walk to. Draws the circles of 12 matches and, for each
+// circle, 3 random floors out of it. For each phase, with the point looked for from the
+// sky ("sky", br_walkablepos) and on every floor ("floors", br_floorinside): times with no
+// target, with one too far out for the bot to stop there, and with no path to it.
+// "empty": times no floor was far enough inside the circle. Ends with "zonetest;done".
+br_zonetest()
+{
+    level endon( "game_ended" );
+    while ( !isdefined( level.br_floors ) )
+        wait 0.5;
+    scales = strtok( "65 42 25 12 0", " " );
+    total = [];
+    empty = [];
+    bad = [];
+    for ( p = 0; p < scales.size; p++ )
+    {
+        total[p] = 0;
+        empty[p] = 0;
+        for ( k = 0; k < 6; k++ )
+            bad[p * 6 + k] = 0;
+    }
+    for ( m = 0; m < 12; m++ )
+    {
+        center = level.br_center;
+        radius = level.br_startradius;
+        for ( p = 0; p < scales.size; p++ )
+        {
+            // Same as br_stormflow
+            next = level.br_startradius * int( scales[p] ) / 100;
+            center = center + anglestoforward( ( 0, randomint( 360 ), 0 ) ) * randomfloat( radius - next );
+            radius = next;
+            outside = [];
+            inside = 0;
+            foreach ( f in level.br_floors )
+            {
+                d = distance2d( f, center );
+                if ( d >= radius * 0.85 )
+                    outside[outside.size] = f;
+                if ( d < radius * 0.5 )
+                    inside = 1;
+            }
+            for ( i = 0; i < 3 && outside.size > 0; i++ )
+            {
+                from = outside[randomint( outside.size )];
+                total[p]++;
+                empty[p] += !inside;
+                dir = vectornormalize( ( from[0] - center[0], from[1] - center[1], 0 ) );
+                to = br_walkablepos( center + dir * ( radius * 0.4 ) );
+                if ( !isdefined( to ) )
+                    to = br_walkablepos( center );
+                k = br_zonetestcheck( from, to, center, radius );
+                if ( k < 3 )
+                    bad[p * 6 + k]++;
+                wait 0.05;
+                to = br_floorinside( center, radius, from );
+                k = br_zonetestcheck( from, to, center, radius );
+                if ( k < 3 )
+                    bad[p * 6 + 3 + k]++;
+                if ( k != 3 && ( k != 1 || inside ) )
+                {
+                    if ( !isdefined( to ) )
+                        to = "none";
+                    br_log( "zonetest;bad=" + k + ";from=" + from + ";to=" + to + ";center=" + center + ";radius=" + int( radius ) );
+                }
+                wait 0.05;
+            }
+        }
+    }
+    for ( p = 0; p < scales.size; p++ )
+    {
+        b = p * 6;
+        br_log( "zonetest;" + scales[p] + ";n=" + total[p] + ";empty=" + empty[p] + ";sky;none=" + bad[b] + ";out=" + bad[b + 1] + ";nopath=" + bad[b + 2] + ";floors;none=" + bad[b + 3] + ";out=" + bad[b + 4] + ";nopath=" + bad[b + 5] );
+    }
+    br_log( "zonetest;done" );
+}
+
+// 0: no target, 1: it is too far out, 2: there is no path to it, 3: good
+br_zonetestcheck( from, to, center, radius )
+{
+    if ( !isdefined( to ) )
+        return 0;
+    if ( !findpath( from, to, undefined, 0, 1 ) )
+        return 2;
+    if ( distance2d( to, center ) >= radius * 0.6 )
+        return 1;
+    return 3;
 }
 
 // Writes to the log every place where a player or a supply drop can land (always

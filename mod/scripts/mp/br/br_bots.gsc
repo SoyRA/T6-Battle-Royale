@@ -170,19 +170,24 @@ br_botzone()
         refresh = 1000;
     if ( !isdefined( self.br_botzonetime ) || gettime() - self.br_botzonetime > refresh )
     {
-        if ( !isdefined( self.br_botzonetime ) )
-            br_log( "botzone;" + self.name + ";dist=" + int( d ) + ";radius=" + int( radius ) );
+        // The same target until the bot is in or the circle changes: choosing again on
+        // the way could turn the bot around
+        choose = !isdefined( self.br_botzonetime ) || !isdefined( self.br_botzonepos ) || self.br_botzonecenter != center;
+        if ( choose )
+        {
+            self.br_botzonepos = br_floorinside( center, radius, self.origin );
+            self.br_botzonecenter = center;
+        }
         self br_botrelease();
         self.br_botzonetime = gettime();
-        // A point halfway between the center and the edge, on our side
-        dir = vectornormalize( ( self.origin[0] - center[0], self.origin[1] - center[1], 0 ) );
-        target = br_walkablepos( center + dir * ( radius * 0.4 ) );
-        if ( !isdefined( target ) )
-            target = br_walkablepos( center );
-        if ( isdefined( target ) )
+        target = "none";    // for the log
+        if ( isdefined( self.br_botzonepos ) )
+        {
+            target = self.br_botzonepos;
             self addgoal( target, 64, 4, "br_zone" );
-        else
-            target = "none";    // for the log
+        }
+        if ( choose )
+            br_log( "botzone;" + self.name + ";dist=" + int( d ) + ";radius=" + int( radius ) + ";target=" + target );
         if ( instorm )
             br_log( "botstorm;" + self.name + ";pos=" + self.origin + ";target=" + target + ";hasgoal=" + self hasgoal( "br_zone" ) + ";enemy=" + self br_bothasenemy() );
     }
