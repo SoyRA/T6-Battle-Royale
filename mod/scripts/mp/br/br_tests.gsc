@@ -870,7 +870,9 @@ br_loottest()
         br_log( "loottest;done;no bot" );
         return;
     }
-    bot freezecontrols( 1 );
+    // All of them: another bot with a knife would end the match before the test does
+    foreach ( p in level.br_alive )
+        p freezecontrols( 1 );
     br_testbaseline();
     items = [];
     foreach ( item in level.br_items )
@@ -903,7 +905,7 @@ br_loottest()
                 level.br_items[k].br_teststand = stand;
             wait 0.05;
         }
-        wait 4;         // br_tosscheck() takes up to 3.5
+        wait 9;         // br_tosscheck() takes up to 3.5, and again if another item moves it
         items = [];
         foreach ( item in level.br_items )
         {

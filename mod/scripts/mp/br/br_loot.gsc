@@ -296,21 +296,29 @@ br_tossitem( item )
 // A thrown item can roll off the map or end up behind a thin wall. If nobody can pick
 // it up where it stops, or it never stops (a steep slope), it goes back to the spot it
 // fell from. Falling to a lower floor is fine.
+// An item at rest can still be knocked away by the next one that lands on it, through a
+// wall or down to another floor: it is watched for as long as it lies there.
 br_tosscheck( stand )
 {
     self endon( "death" );
-    step = 1000;
-    for ( t = 0; t < 12 && step > 0.1; t++ )
+    for ( ;; )
     {
-        last = self.origin;
-        wait 0.25;
-        step = distance( last, self.origin );
+        step = 1000;
+        for ( t = 0; t < 12 && step > 0.1; t++ )
+        {
+            last = self.origin;
+            wait 0.25;
+            step = distance( last, self.origin );
+        }
+        stopped = step < 2;     // items in a pile never lie quite still
+        if ( stopped && br_itemfree( self ) < 1 )
+            br_pushout( self );
+        if ( !stopped || !( br_itemseenfrom( self, stand ) || br_itemreachable( self ) ) )
+            break;
+        rest = self.origin;
+        while ( distance( rest, self.origin ) < 5 )
+            wait 1;
     }
-    stopped = step < 2;     // items in a pile never lie quite still
-    if ( stopped && br_itemfree( self ) < 1 )
-        br_pushout( self );
-    if ( stopped && ( br_itemseenfrom( self, stand ) || br_itemreachable( self ) ) )
-        return;
     br_log( "tossback;" + self.br_type + ";" + self.origin + ";" + stand );
     self.origin = br_sidepos( stand, 28 ) + ( 0, 0, 8 );
     br_freeyaw( self );
