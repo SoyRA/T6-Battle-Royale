@@ -27,14 +27,7 @@
 br_stormflow()
 {
     level endon( "game_ended" );
-    radii = [];
-    radii[0] = 1.0;
-    radii[1] = 0.65;
-    radii[2] = 0.42;
-    radii[3] = 0.25;
-    radii[4] = 0.12;
-    radii[5] = 0.0;
-
+    radii = br_zoneradii();
     level.br_stormcenter = level.br_center;
     level.br_stormradius = level.br_startradius;
     level.br_stormphase = 0;
@@ -55,13 +48,9 @@ br_stormflow()
         if ( level.br_gameover )
             return;
         level.br_stormphase = i;
-        br_log( "storm;phase=" + i + ";radius=" + int( level.br_stormradius ) + ";wait=" + waittime + ";shrink=" + shrinktime );
         nextradius = level.br_startradius * radii[i];
-        // New center inside the current circle
-        maxoff = level.br_stormradius - nextradius;
-        ang = randomint( 360 );
-        off = anglestoforward( ( 0, ang, 0 ) ) * randomfloat( maxoff );
-        nextcenter = level.br_stormcenter + ( off[0], off[1], 0 );
+        nextcenter = br_nextzone( level.br_stormcenter, level.br_stormradius, nextradius, level.br_floors );
+        br_log( "storm;phase=" + i + ";radius=" + int( level.br_stormradius ) + ";wait=" + waittime + ";shrink=" + shrinktime + ";next=" + nextcenter );
         level.br_stormnextcenter = nextcenter;      // read by the bots (br_bots)
         level.br_stormnextradius = nextradius;
         br_setzonemap( 1, waittime, level.br_stormcenter, level.br_stormradius, nextcenter, nextradius );
@@ -107,6 +96,48 @@ br_stormflow()
     br_setzonemap( 3, 0, level.br_stormcenter, 0, level.br_stormcenter, 0 );
     br_setstormlabel( "zone_closed" );
     br_setzonetimer( 0, 0 );
+}
+
+// Radius of the circle of each phase, as a part of level.br_startradius
+br_zoneradii()
+{
+    radii = [];
+    radii[0] = 1.0;
+    radii[1] = 0.65;
+    radii[2] = 0.42;
+    radii[3] = 0.25;
+    radii[4] = 0.12;
+    radii[5] = 0.0;
+    return radii;
+}
+
+// Center of the next circle, always whole inside the current one. It is random, but with
+// floor a player can walk on ("floors", see br_findfloors) well inside, so the zone never
+// closes out of the play area. The last one (radius 0) is one of those floors.
+br_nextzone( center, radius, nextradius, floors )
+{
+    maxoff = radius - nextradius;
+    for ( t = 0; t < 10; t++ )
+    {
+        off = anglestoforward( ( 0, randomint( 360 ), 0 ) ) * randomfloat( maxoff );
+        next = center + ( off[0], off[1], 0 );
+        // Without the floors (br_findfloors has not finished) any place will do
+        if ( !isdefined( floors ) || floors.size == 0 )
+            return next;
+        if ( nextradius <= 0 )
+            break;
+        if ( isdefined( br_randomfloor( next, nextradius * 0.5, floors ) ) )
+            return next;
+    }
+    // Towards a floor of the current circle, as far as the next one can move. If that is
+    // not enough to center it there, the floor still ends up inside.
+    floor = br_randomfloor( center, radius, floors );
+    if ( !isdefined( floor ) )
+        return next;
+    off = ( floor[0] - center[0], floor[1] - center[1], 0 );
+    if ( length( off ) > maxoff )
+        off = vectornormalize( off ) * maxoff;
+    return center + off;
 }
 
 // Waits until the zone starts closing, beeping once a second in the last

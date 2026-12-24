@@ -397,6 +397,26 @@ br_floorinside( center, radius, from )
     return first;
 }
 
+// One of the floors closer than "radius" to the center, where a player can stand
+// and walk to. Undefined if there is none.
+br_randomfloor( center, radius, floors )
+{
+    near = [];
+    foreach ( f in floors )
+    {
+        if ( distance2d( f, center ) < radius )
+            near[near.size] = f;
+    }
+    for ( left = near.size; left > 0; left-- )
+    {
+        k = randomint( left );
+        if ( isdefined( br_reachablepos( near[k] ) ) )
+            return near[k];
+        near[k] = near[left - 1];
+    }
+    return undefined;
+}
+
 // Ground of a navigation node where a player can land. Undefined unless it passes
 // the ground checks (kill volumes, player fits) and the node is at the height of
 // the ground below it, not under a roof or on top of something.

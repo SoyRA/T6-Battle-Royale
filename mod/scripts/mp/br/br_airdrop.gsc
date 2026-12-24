@@ -32,14 +32,8 @@ br_airdrop( at )
     br_alertall( "info", "alert_supply" );
 
     ground = at;
-    for ( t = 0; t < 20 && !isdefined( ground ); t++ )
-    {
-        ang = randomint( 360 );
-        off = anglestoforward( ( 0, ang, 0 ) ) * randomfloat( level.br_stormradius * 0.8 );
-        // Walkable ground (bot navigation nodes nearby): plain ground traces
-        // also accept roofs and areas outside the playable map
-        ground = br_walkablepos( level.br_stormcenter + ( off[0], off[1], 0 ) );
-    }
+    if ( !isdefined( ground ) )
+        ground = br_droppos( level.br_stormcenter, level.br_stormradius );
     if ( !isdefined( ground ) )
     {
         br_log( "airdrop;no ground found" );
@@ -82,6 +76,21 @@ br_airdrop( at )
     crate.br_namekey = "crate_name";
     crate.br_objid = objid;
     level.br_items[level.br_items.size] = crate;
+}
+
+// Where a supply drop lands in this circle. Undefined if no place was found.
+br_droppos( center, radius )
+{
+    ground = undefined;
+    for ( t = 0; t < 20 && !isdefined( ground ); t++ )
+    {
+        ang = randomint( 360 );
+        off = anglestoforward( ( 0, ang, 0 ) ) * randomfloat( radius * 0.8 );
+        // Walkable ground (bot navigation nodes nearby): plain ground traces
+        // also accept roofs and areas outside the playable map
+        ground = br_walkablepos( center + ( off[0], off[1], 0 ) );
+    }
+    return ground;
 }
 
 br_opencrate( crate )

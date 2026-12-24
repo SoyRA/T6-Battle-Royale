@@ -10,6 +10,7 @@
 //    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
 //    br_smoketest 1       can the smoke of the zone edge be seen on every floor?
 //    br_zonetest 1        do bots always find a place to walk to inside the zone?
+//    br_circletest 1      does the zone always close on ground a player can reach?
 //    br_testairdrops N    N supply drops right after the deploy
 //    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
 //    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
@@ -53,6 +54,8 @@ br_testsinit()
         level thread br_smoketest();
     if ( getdvarintdefault( "br_zonetest", 0 ) )
         level thread br_zonetest();
+    if ( getdvarintdefault( "br_circletest", 0 ) )
+        level thread br_circletest();
 }
 
 // From br_lobbyflow(), once everybody has landed
@@ -734,11 +737,11 @@ br_zonetest()
     level endon( "game_ended" );
     while ( !isdefined( level.br_floors ) )
         wait 0.5;
-    scales = strtok( "65 42 25 12 0", " " );
+    radii = br_zoneradii();
     total = [];
     empty = [];
     bad = [];
-    for ( p = 0; p < scales.size; p++ )
+    for ( p = 0; p < radii.size - 1; p++ )
     {
         total[p] = 0;
         empty[p] = 0;
@@ -749,11 +752,10 @@ br_zonetest()
     {
         center = level.br_center;
         radius = level.br_startradius;
-        for ( p = 0; p < scales.size; p++ )
+        for ( p = 0; p < radii.size - 1; p++ )
         {
-            // Same as br_stormflow
-            next = level.br_startradius * int( scales[p] ) / 100;
-            center = center + anglestoforward( ( 0, randomint( 360 ), 0 ) ) * randomfloat( radius - next );
+            next = level.br_startradius * radii[p + 1];
+            center = br_nextzone( center, radius, next, level.br_floors );
             radius = next;
             outside = [];
             inside = 0;
@@ -792,10 +794,10 @@ br_zonetest()
             }
         }
     }
-    for ( p = 0; p < scales.size; p++ )
+    for ( p = 0; p < radii.size - 1; p++ )
     {
         b = p * 6;
-        br_log( "zonetest;" + scales[p] + ";n=" + total[p] + ";empty=" + empty[p] + ";sky;none=" + bad[b] + ";out=" + bad[b + 1] + ";nopath=" + bad[b + 2] + ";floors;none=" + bad[b + 3] + ";out=" + bad[b + 4] + ";nopath=" + bad[b + 5] );
+        br_log( "zonetest;" + int( radii[p + 1] * 100 + 0.5 ) + ";n=" + total[p] + ";empty=" + empty[p] + ";sky;none=" + bad[b] + ";out=" + bad[b + 1] + ";nopath=" + bad[b + 2] + ";floors;none=" + bad[b + 3] + ";out=" + bad[b + 4] + ";nopath=" + bad[b + 5] );
     }
     br_log( "zonetest;done" );
 }
@@ -810,6 +812,111 @@ br_zonetestcheck( from, to, center, radius )
     if ( distance2d( to, center ) >= radius * 0.6 )
         return 1;
     return 3;
+}
+
+// Draws the circles of 200 matches with the centers anywhere ("random") and as in a real
+// match ("floors", br_nextzone). For each:
+//   off     matches whose last center is not on ground a player can reach (br_circleground)
+//   far     how many of those are more than 200 units away from any floor
+//   dry     circles before the last one with no floor in their inner half
+//   out     circles that are not whole inside the one before
+//   nodrop  supply drops (two per match) with no place to land
+//   spots, most   the play area is cut in squares of an eighth of the first radius: how many
+//           of them got a last center, and the most times one of them did
+//   dist    from the last center to the map's, on average (100: the first radius)
+// "cells" is how many of those squares have any floor. Ends with "circletest;done".
+br_circletest()
+{
+    level endon( "game_ended" );
+    while ( !isdefined( level.br_floors ) )
+        wait 0.5;
+    // The items would stop the traces that look for the ground
+    foreach ( item in level.br_items )
+        item delete();
+    level.br_items = [];
+    radii = br_zoneradii();
+    cells = [];
+    foreach ( f in level.br_floors )
+        cells[br_circlecell( f )] = 1;
+    for ( m = 0; m < 2; m++ )
+    {
+        name = "random";
+        floors = undefined;
+        if ( m )
+        {
+            name = "floors";
+            floors = level.br_floors;
+        }
+        off = 0;
+        far = 0;
+        dry = 0;
+        out = 0;
+        nodrop = 0;
+        most = 0;
+        dist = 0;
+        spots = [];
+        for ( n = 0; n < 200; n++ )
+        {
+            center = level.br_center;
+            radius = level.br_startradius;
+            for ( i = 1; i < radii.size; i++ )
+            {
+                nextradius = level.br_startradius * radii[i];
+                next = br_nextzone( center, radius, nextradius, floors );
+                if ( distance2d( next, center ) + nextradius > radius + 1 )
+                    out++;
+                if ( nextradius > 0 && br_circlegap( next ) >= nextradius * 0.5 )
+                    dry++;
+                center = next;
+                radius = nextradius;
+                if ( ( i == 1 || i == 3 ) && !isdefined( br_droppos( center, radius ) ) )
+                    nodrop++;
+            }
+            if ( !br_circleground( center ) )
+            {
+                off++;
+                if ( br_circlegap( center ) > 200 )
+                    far++;
+                if ( m )
+                    br_log( "circletest;bad=" + center + ";gap=" + int( br_circlegap( center ) ) );
+            }
+            cell = br_circlecell( center );
+            if ( !isdefined( spots[cell] ) )
+                spots[cell] = 0;
+            spots[cell]++;
+            most = max( most, spots[cell] );
+            dist += distance2d( center, level.br_center ) / level.br_startradius / 2;
+            wait 0.05;
+        }
+        br_log( "circletest;" + name + ";n=200;off=" + off + ";far=" + far + ";dry=" + dry + ";out=" + out + ";nodrop=" + nodrop + ";spots=" + spots.size + ";cells=" + cells.size + ";most=" + most + ";dist=" + int( dist ) );
+    }
+    br_log( "circletest;done" );
+}
+
+// Can a player stand and walk to this exact place, on any floor?
+br_circleground( pos )
+{
+    foreach ( f in level.br_floors )
+    {
+        if ( distance2d( f, pos ) < 200 && isdefined( br_reachablepos( ( pos[0], pos[1], f[2] ) ) ) )
+            return 1;
+    }
+    return 0;
+}
+
+// Distance to the closest floor
+br_circlegap( pos )
+{
+    best = 999999;
+    foreach ( f in level.br_floors )
+        best = min( best, distance2d( f, pos ) );
+    return best;
+}
+
+br_circlecell( pos )
+{
+    side = level.br_startradius / 8;
+    return "" + int( ( pos[0] - level.br_center[0] ) / side + 100 ) + "," + int( ( pos[1] - level.br_center[1] ) / side + 100 );
 }
 
 // Writes to the log every place where a player or a supply drop can land (always
