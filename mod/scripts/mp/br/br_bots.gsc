@@ -26,7 +26,8 @@
 //  BO2's own bot AI keeps doing the fighting: it shoots with the current
 //  weapon while it has ammo and only melees without it. This layer adds
 //  goals on top of it with addgoal(): the zone (priority 4, the same as
-//  combat) and loot (priority 2: above wandering, below combat).
+//  combat) and loot (priority 2: above wandering, below combat). With nothing
+//  to pick up nearby, it walks around the zone.
 //  Bots pick items up through br_pickup(), the same path as humans, so a
 //  bot and a player can never both get the same item.
 // =====================================================================
@@ -36,6 +37,8 @@ br_botthink()
     self endon( "death" );
     self.br_bottarget = undefined;
     self.br_botskip = [];
+    self.br_botroampos = undefined;
+    self.br_botroamend = undefined;
     self.br_botlootprio = 2;
     self.br_botgoalprio = 2;
     for ( ;; )
@@ -60,6 +63,7 @@ br_botthink()
         if ( self.health < level.br_maxhealth - 45 && self.br_sticks > 0 && !self br_bothasenemy() )
         {
             self br_botrelease();
+            self br_botstoproam();
             br_log( "botheal;" + self.name + ";health=" + self.health );
             self br_usemedkit();
             continue;
@@ -69,6 +73,7 @@ br_botthink()
         if ( self br_bothasenemy() && self br_botarmed() )
         {
             self br_botrelease();
+            self br_botstoproam();
             continue;
         }
 
@@ -85,6 +90,8 @@ br_botthink()
             self.br_botlootprio = 4;
             self cancelgoal( "enemy_patrol" );
             self cancelgoal( "cover" );
+            if ( !self br_botarmed() )
+                self br_botforgetenemy();
             if ( isdefined( self.br_bottarget ) && self.br_botgoalprio != 4 )
                 self br_botrelease();   // re-issue the current target at the new priority
         }
@@ -95,6 +102,18 @@ br_botthink()
 br_bothasenemy()
 {
     return isdefined( self.bot ) && isdefined( self.bot.threat ) && isdefined( self.bot.threat.entity );
+}
+
+// With no weapon, BO2's AI chases whoever the bot sees, knife in hand, and asks for it
+// again on every frame. Between that and our goal (the zone, or a weapon) the bot stood
+// still for up to half a minute. Out of knife reach, it forgets that enemy for a while.
+br_botforgetenemy()
+{
+    if ( !self br_bothasenemy() || distance( self.origin, self.bot.threat.entity.origin ) <= 150 )
+        return;
+    self maps\mp\bots\_bot_combat::threat_ignore( self.bot.threat.entity, 3 );
+    self maps\mp\bots\_bot_combat::bot_clear_enemy();
+    self cancelgoal( "enemy_patrol" );
 }
 
 br_botarmed()
@@ -164,6 +183,8 @@ br_botzone()
         self cancelgoal( "enemy_patrol" );
         self cancelgoal( "cover" );
         self cancelgoal( "flee" );
+        if ( !self br_botarmed() )
+            self br_botforgetenemy();
     }
     refresh = 3000;
     if ( instorm )
@@ -179,6 +200,7 @@ br_botzone()
             self.br_botzonecenter = center;
         }
         self br_botrelease();
+        self br_botstoproam();
         self.br_botzonetime = gettime();
         target = "none";    // for the log
         if ( isdefined( self.br_botzonepos ) )
@@ -209,12 +231,15 @@ br_botloot()
                 self.br_botnoitemlog = gettime();
                 br_log( "botnoitem;" + self.name + ";pos=" + self.origin + ";skipped=" + self.br_botskip.size );
             }
+            self br_botroam();
             return;
         }
+        self br_botstoproam();
         self.br_bottarget = item;
         item.br_botclaim = self;     // other bots leave it alone; humans do not care
         self.br_botdeadline = gettime() + 8000 + int( distance( self.origin, item.origin ) / 150 * 1000 );
         self.br_botstartpos = self.origin;
+        self.br_botretries = 0;
         self.br_botgoalprio = self.br_botlootprio;
         self addgoal( item.origin, 24, self.br_botlootprio, "br_loot" );
         return;
@@ -233,7 +258,20 @@ br_botloot()
     // tables and counters (~50 units up) are out of reach for a bot standing
     // next to them.
     if ( distance( self.origin, item.origin ) > 100 )
+    {
+        // The engine drops a goal it finds no path to, sometimes only from where the bot
+        // was. Ask for it again a few times, then leave the item: the bot used to stand
+        // there until the deadline.
+        if ( !self hasgoal( "br_loot" ) )
+        {
+            self.br_botretries++;
+            if ( self.br_botretries > 3 )
+                self.br_botdeadline = 0;
+            else
+                self addgoal( item.origin, 24, self.br_botgoalprio, "br_loot" );
+        }
         return;
+    }
 
     if ( item.br_type == "crate" )
     {
@@ -304,8 +342,51 @@ br_botrelease()
     self cancelgoal( "br_loot" );
 }
 
-// Nearest wanted item inside the zone that no other bot is going for.
-// Unarmed bots look for weapons first.
+// Nothing to pick up nearby: walk to another place of the zone, where there may be
+// something, or somebody. Any item, enemy or closing zone on the way comes first.
+br_botroam()
+{
+    if ( !isdefined( level.br_floors ) || !isdefined( level.br_stormcenter ) )
+        return;
+    if ( isdefined( self.br_botroampos ) && gettime() < self.br_botroamend && distance( self.origin, self.br_botroampos ) > 150 && self hasgoal( "br_roam" ) )
+        return;
+    // Not again at once if the last place was no good
+    if ( isdefined( self.br_botroamend ) && gettime() < self.br_botroamnext )
+        return;
+    center = level.br_stormcenter;
+    radius = level.br_stormradius;
+    if ( isdefined( level.br_stormnextcenter ) )
+    {
+        center = level.br_stormnextcenter;
+        radius = level.br_stormnextradius;
+    }
+    // The farthest of three, or bots would keep to the same corner
+    best = undefined;
+    for ( i = 0; i < 3; i++ )
+    {
+        pos = br_randomfloor( center, radius * 0.8, level.br_floors );
+        if ( isdefined( pos ) && ( !isdefined( best ) || distance( self.origin, pos ) > distance( self.origin, best ) ) )
+            best = pos;
+    }
+    if ( !isdefined( best ) )
+        return;
+    self.br_botroampos = best;
+    self.br_botroamnext = gettime() + 2000;
+    self.br_botroamend = gettime() + 5000 + int( distance( self.origin, best ) / 150 * 1000 );
+    self addgoal( best, 64, self.br_botlootprio, "br_roam" );
+    br_log( "botroam;" + self.name + ";pos=" + self.origin + ";to=" + best );
+}
+
+br_botstoproam()
+{
+    if ( !isdefined( self.br_botroampos ) )
+        return;
+    self.br_botroampos = undefined;
+    self cancelgoal( "br_roam" );
+}
+
+// The wanted item inside the zone, that no other bot is going for, that is best worth the
+// walk. Unarmed bots look for weapons first.
 br_botpickitem()
 {
     armed = self br_botarmed();
@@ -326,9 +407,12 @@ br_botpickitem()
             continue;
         if ( isdefined( level.br_stormcenter ) && distance2d( item.origin, level.br_stormcenter ) > level.br_stormradius * 0.9 )
             continue;
-        score = d;
+        // Another floor is a longer walk than it looks
+        score = d + abs( self.origin[2] - item.origin[2] ) * 2;
         if ( !armed && item.br_type == "weapon" )
-            score = d * 0.3;
+            score = score * 0.3;
+        else if ( armed )
+            score = score * self br_botworth( item );
         if ( !isdefined( best ) || score < bestscore )
         {
             best = item;
@@ -336,6 +420,28 @@ br_botpickitem()
         }
     }
     return best;
+}
+
+// How far an armed bot goes for an item: with 0.5, twice as far as for the rest
+br_botworth( item )
+{
+    switch ( item.br_type )
+    {
+        case "crate":
+        case "specialist":
+            return 0.4;
+        case "weapon":
+            return 0.7 - item.br_rarity * 0.1;
+        case "armor":
+            if ( self.br_armor < 50 )
+                return 0.5;
+            break;
+        case "health":
+            if ( self.br_sticks == 0 )
+                return 0.5;
+            break;
+    }
+    return 1;
 }
 
 br_botwants( item )
