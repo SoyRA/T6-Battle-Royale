@@ -22,6 +22,8 @@ BRHud.NewPlayerPanel = function (Controller)
 	-- Spectating: switch player buttons (left and right click) pinned to the
 	-- panel's edges, so a long name never moves or covers them. Own icons: the
 	-- game's ^BBUTTON_MOUSE_LEFT^ glyphs do not draw in our texts.
+	-- Always the mouse: the game switches with those two buttons whatever they are
+	-- bound to, not with the keys that fire and aim.
 	Panel.switch = LUI.UIElement.new()
 	Panel.switch:setLeftRight(true, true, 0, 0)
 	Panel.switch:setTopBottom(true, false, 0, 13)

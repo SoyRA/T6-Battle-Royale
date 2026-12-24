@@ -78,6 +78,87 @@ BRHud.Outline = function (Parent, Left, Top, W, H, R, G, B, A)
 	return Lines
 end
 
+-- Key bound to the first of these commands that has one, as the game's own prompts show
+-- it. nil if none has
+BRHud.Key = function (Controller, ...)
+	for _, Command in ipairs({ ... }) do
+		local Ok, Key = pcall(function ()
+			return Engine.GetKeyBindingLocalizedString(Controller, Command, 0)
+		end)
+		if Ok and Key ~= nil and Key ~= "" then
+			return tostring(Key)
+		end
+	end
+	return nil
+end
+
+-- With two keys bound the game gives both in one text, "J or K". That word goes smaller
+-- and centered, or it reads as a third key. Returns the first key, the word and the
+-- second key; the last two are nil with one key.
+BRHud.SplitKeys = function (Name)
+	local Ok, Word = pcall(function ()
+		-- It comes between two control characters, which the text with the keys does not have
+		return (string.gsub(Engine.Localize("KEY_OR"), "%c", ""))
+	end)
+	if Ok and Word ~= nil and Word ~= "" then
+		local From, To = string.find(Name, " " .. Word .. " ", 1, true)
+		if From ~= nil then
+			return string.sub(Name, 1, From - 1), Word, string.sub(Name, To + 1)
+		end
+	end
+	return Name, nil, nil
+end
+
+BRHud.KeyOrSize = 0.6
+BRHud.KeyOrGap = 0.3
+
+BRHud.KeyWidth = function (Name, Size)
+	local First, Word, Second = BRHud.SplitKeys(Name)
+	local W = BRHud.TextWidth(First, Size)
+	if Word ~= nil then
+		W = W + BRHud.TextWidth(Word, Size * BRHud.KeyOrSize) + BRHud.TextWidth(Second, Size) + Size * BRHud.KeyOrGap * 2
+	end
+	return math.ceil(W)
+end
+
+-- Name of a key in yellow, or two with the small word between them
+BRHud.NewKeyText = function (Parent, Top, Size)
+	local Small = Size * BRHud.KeyOrSize
+	local Text = { size = Size }
+	Text.parts = {
+		BRHud.Text(Parent, 0, 0, Top, Size, LUI.Alignment.Center),
+		BRHud.Text(Parent, 0, 0, Top + (Size - Small) / 2, Small, LUI.Alignment.Center),
+		BRHud.Text(Parent, 0, 0, Top, Size, LUI.Alignment.Center),
+	}
+	for _, Part in ipairs(Text.parts) do
+		Part:setRGB(0.95, 0.76, 0.19)
+	end
+	return Text
+end
+
+-- Centered in the W units of its box
+BRHud.SetKeyText = function (Text, Name, W)
+	local First, Word, Second = BRHud.SplitKeys(Name)
+	Text.parts[1]:setText(First)
+	Text.parts[2]:setText(Word or "")
+	Text.parts[3]:setText(Second or "")
+	if Word == nil then
+		Text.parts[1]:setLeftRight(true, false, 0, W)
+		return
+	end
+	local Gap = Text.size * BRHud.KeyOrGap
+	local X = (W - BRHud.KeyWidth(Name, Text.size)) / 2
+	for I, Piece in ipairs({ First, Word, Second }) do
+		local Size = Text.size
+		if I == 2 then
+			Size = Size * BRHud.KeyOrSize
+		end
+		local WPiece = BRHud.TextWidth(Piece, Size)
+		Text.parts[I]:setLeftRight(true, false, X, X + WPiece)
+		X = X + WPiece + Gap
+	end
+end
+
 BRHud.SetVisible = function (Element, Visible)
 	if Visible then
 		Element:setAlpha(1)

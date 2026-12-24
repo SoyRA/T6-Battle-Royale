@@ -22,17 +22,6 @@ BRHud.RarityColors = {
 	[4] = { 1, 0.85, 0.1 },
 }
 
--- Key bound to a command, as the game's own prompts show it
-BRHud.Key = function (Controller, Command)
-	local Ok, Key = pcall(function ()
-		return Engine.GetKeyBindingLocalizedString(Controller, Command, 0)
-	end)
-	if Ok and Key ~= nil and Key ~= "" then
-		return tostring(Key)
-	end
-	return nil
-end
-
 BRHud.NewSlot = function (Parent)
 	local S = BRHud.SlotSize
 	local Slot = LUI.UIElement.new()
@@ -55,8 +44,7 @@ BRHud.NewSlot = function (Parent)
 	Slot:addElement(Slot.keyBox)
 	Slot.keyBg = BRHud.Rect(Slot.keyBox, 0, 0, 0, 14, 0.05, 0.05, 0.05, 1)
 	Slot.keyLines = BRHud.Outline(Slot.keyBox, 0, 0, 14, 14, 0.95, 0.76, 0.19, 1)
-	Slot.keyText = BRHud.Text(Slot.keyBox, 0, 0, 2, 10, LUI.Alignment.Center)
-	Slot.keyText:setRGB(0.95, 0.76, 0.19)
+	Slot.keyText = BRHud.NewKeyText(Slot.keyBox, 2, 10)
 	Slot.keyName = nil
 	-- Count, bottom right, big; a black copy under it as a shadow
 	Slot.countShadow = BRHud.Text(Slot, 0, 5, S - 11, 18, LUI.Alignment.Right)
@@ -96,13 +84,13 @@ BRHud.SetKeyBadge = function (Slot, Key)
 		return
 	end
 	Slot.keyName = Key
-	local W = math.max(14, math.ceil(BRHud.TextWidth(Key, 10)) + 6)
+	local W = math.max(14, BRHud.KeyWidth(Key, 10) + 6)
 	Slot.keyBox:setLeftRight(true, false, -5, -5 + W)
 	Slot.keyBg:setLeftRight(true, false, 0, W)
 	Slot.keyLines[1]:setLeftRight(true, false, 0, W)
 	Slot.keyLines[2]:setLeftRight(true, false, 0, W)
 	Slot.keyLines[4]:setLeftRight(true, false, W - 1, W)
-	Slot.keyText:setText(Key)
+	BRHud.SetKeyText(Slot.keyText, Key, W)
 end
 
 BRHud.NewInventory = function (Controller)
@@ -138,8 +126,7 @@ BRHud.NewInventory = function (Controller)
 	Inv.hintKeyBox:setTopBottom(true, false, 3, 16)
 	Inv.hint:addElement(Inv.hintKeyBox)
 	Inv.hintKeyLines = BRHud.Outline(Inv.hintKeyBox, 0, 0, 14, 13, 0.95, 0.76, 0.19, 1)
-	Inv.hintKey = BRHud.Text(Inv.hintKeyBox, 0, 0, 1, 11, LUI.Alignment.Center)
-	Inv.hintKey:setRGB(0.95, 0.76, 0.19)
+	Inv.hintKey = BRHud.NewKeyText(Inv.hintKeyBox, 1, 11)
 	Inv.hintAfter = BRHud.Text(Inv.hint, 0, nil, 4, 11)
 	Inv.hintName = BRHud.Text(Inv.hint, 3, 0, 17, 15, LUI.Alignment.Center)
 	Inv.hintSub = BRHud.Text(Inv.hint, 3, 0, 32, 10, LUI.Alignment.Center)
@@ -254,8 +241,14 @@ BRHud.TickInventory = function (Inv, Event)
 	if not Alive or Hint == "" then
 		Inv.hint:setAlpha(0)
 	else
-		if Hint ~= Inv.hintLast then
-			Inv.hintLast = Hint
+		-- With the name of the key: it can be changed in the options at any time
+		local Command = string.match(Hint, "%[{(.-)}%]")
+		local Shown = Hint
+		if Command ~= nil then
+			Shown = Hint .. "|" .. (BRHud.Key(Inv.controller, Command) or "")
+		end
+		if Shown ~= Inv.hintLast then
+			Inv.hintLast = Shown
 			local Parts = BRHud.Split(Hint, "|")
 			local R, G, B = BRHud.Color(Parts[1])
 			Inv.hintEdge:setRGB(R, G, B)
@@ -318,7 +311,7 @@ BRHud.LayoutHintLine = function (Inv, Line)
 	local WAfter = BRHud.TextWidth(After, Size)
 	local WKey = 0
 	if Key ~= nil then
-		WKey = math.max(14, math.ceil(BRHud.TextWidth(Key, Size)) + 6)
+		WKey = math.max(14, BRHud.KeyWidth(Key, Size) + 6)
 	end
 	local Gap = 4
 	local Total = WBefore + WAfter + WKey
@@ -335,7 +328,7 @@ BRHud.LayoutHintLine = function (Inv, Line)
 		Inv.hintKeyLines[1]:setLeftRight(true, false, 0, WKey)
 		Inv.hintKeyLines[2]:setLeftRight(true, false, 0, WKey)
 		Inv.hintKeyLines[4]:setLeftRight(true, false, WKey - 1, WKey)
-		Inv.hintKey:setText(Key)
+		BRHud.SetKeyText(Inv.hintKey, Key, WKey)
 		Inv.hintKeyBox:setAlpha(1)
 		X = X + WKey + Gap
 	else
