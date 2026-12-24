@@ -81,6 +81,8 @@ br_initsettings()
     level.br_allowxp      = getdvarintdefault( "br_allowxp", 0 );
     level.br_lobbytime    = getdvarintdefault( "br_lobbytime", 30 );
     level.br_minplayers   = getdvarintdefault( "br_minplayers", 2 );
+    // On the deploy map, players see the points the others have chosen
+    level.br_showmarks    = getdvarintdefault( "br_showmarks", 1 );
     level.br_lootcount    = getdvarintdefault( "br_lootcount", 70 );
     level.br_firstwait    = getdvarintdefault( "br_storm_firstwait", 60 );
     level.br_shrinktime   = getdvarintdefault( "br_storm_shrinktime", 45 );
@@ -171,6 +173,7 @@ br_precache()
     precacheshader( "br_loot_icon" );   // item markers (br_hud), from the mod's mod.ff
     precacheshader( "progress_bar_fill" );
     precacheshader( "compass_waypoint_target" );     // chosen deploy point
+    precacheshader( "br_hud_person" );               // the ones of the others
     precachelocationselector( "map_mortar_selector" );           // br_selector mortar
     precachelocationselector( "compass_objpoint_helicopter" );   // default selector
     precacheshader( "compass_supply_drop_green" );

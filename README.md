@@ -110,6 +110,7 @@ Server dvars. Set them in the server's configuration, or in the console before s
 |---|---|---|
 | `br_minplayers` | `2` | Players needed to start |
 | `br_lobbytime` | `30` | Seconds to choose where to land |
+| `br_showmarks` | `1` | While choosing where to land, players see the points the others have chosen, without names. `0` hides them |
 | `br_lootcount` | `70` | Places with loot |
 | `br_storm_firstwait` | `60` | Seconds until the zone starts closing |
 | `br_storm_shrinktime` | `45` | Seconds the first closing takes |

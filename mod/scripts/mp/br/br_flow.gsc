@@ -152,18 +152,18 @@ br_onplayerdisconnect()
 {
     for ( ;; )
     {
-        // Remember the marker objective: after "disconnect" self can no longer be read
-        objid = self.br_spawnobj;
+        // Remember the marks: after "disconnect" self can no longer be read
+        own = self.br_spawnobj;
+        shared = self.br_sharedobj;
         msg = self waittill_any_return( "disconnect", "br_spawnobj_changed" );
         // Undefined when the player dies: waittill_any_return ends there
         if ( isdefined( msg ) && msg == "disconnect" )
             break;
     }
-    if ( isdefined( objid ) )
-    {
-        objective_delete( objid );
-        maps\mp\gametypes\_gameobjects::releaseobjid( objid );
-    }
+    if ( isdefined( own ) )
+        br_releaseobjective( own );
+    if ( isdefined( shared ) )
+        br_releaseobjective( shared );
     arrayremovevalue( level.br_alive, self );
     br_updatealivecount();
     br_checkwinner();
@@ -362,11 +362,16 @@ br_selectormsg( kind )
         self iprintln( self br_pt( "deploy_invalid" ) );
 }
 
-// Marker of the chosen point: compass/map objective, visible to this player only
+// Marks of the chosen point, objectives of the compass and the map: one that only this
+// player sees, and another one, with a different icon, that only the rest see
+// (br_showmarks). The game has 32 objectives, not enough for two each with more than 16
+// players choosing: a player's own mark comes first.
 br_setspawnmarker( pos )
 {
     if ( !isdefined( self.br_spawnobj ) )
     {
+        if ( br_objectivesfree() <= 0 )
+            br_freesharedmark();
         self.br_spawnobj = maps\mp\gametypes\_gameobjects::getnextobjid();
         objective_add( self.br_spawnobj, "active", pos );
         objective_icon( self.br_spawnobj, "compass_waypoint_target" );
@@ -376,17 +381,60 @@ br_setspawnmarker( pos )
     }
     else
         objective_position( self.br_spawnobj, pos );
+
+    if ( isdefined( self.br_sharedobj ) )
+        objective_position( self.br_sharedobj, pos );
+    else if ( level.br_showmarks && br_objectivesfree() > 0 )
+    {
+        self.br_sharedobj = maps\mp\gametypes\_gameobjects::getnextobjid();
+        objective_add( self.br_sharedobj, "active", pos );
+        objective_icon( self.br_sharedobj, "br_hud_person" );
+        objective_setinvisibletoplayer( self.br_sharedobj, self );
+        self notify( "br_spawnobj_changed" );
+    }
 }
 
 br_clearspawnmarker()
 {
-    if ( isdefined( self.br_spawnobj ) )
+    if ( !isdefined( self.br_spawnobj ) )
+        return;
+    br_releaseobjective( self.br_spawnobj );
+    self.br_spawnobj = undefined;
+    self br_clearsharedmark();
+    self notify( "br_spawnobj_changed" );
+}
+
+br_clearsharedmark()
+{
+    if ( isdefined( self.br_sharedobj ) )
+        br_releaseobjective( self.br_sharedobj );
+    self.br_sharedobj = undefined;
+}
+
+// Takes the shared mark from somebody, to have an objective for another player's own one
+br_freesharedmark()
+{
+    foreach ( p in level.players )
     {
-        objective_delete( self.br_spawnobj );
-        maps\mp\gametypes\_gameobjects::releaseobjid( self.br_spawnobj );
-        self.br_spawnobj = undefined;
-        self notify( "br_spawnobj_changed" );
+        if ( isdefined( p.br_sharedobj ) )
+        {
+            p br_clearsharedmark();
+            p notify( "br_spawnobj_changed" );
+            return;
+        }
     }
+}
+
+br_releaseobjective( id )
+{
+    objective_delete( id );
+    maps\mp\gametypes\_gameobjects::releaseobjid( id );
+}
+
+// Past the last one, getnextobjid() gives the same objective to everybody
+br_objectivesfree()
+{
+    return 32 - level.numgametypereservedobjectives + level.releasedobjectives.size;
 }
 
 // Closes the deploy map and ends the lobby threads of the player

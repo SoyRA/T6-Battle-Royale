@@ -7,6 +7,8 @@
 //    br_selftest 1        a player gets every weapon, attachment, perk and throwable
 //    br_swaptest 1        weapon swap when the held one has attachments
 //    br_racetest 1        two bots pick up the same weapon on the same frame
+//    br_marktest 1        bots choose where to land and change it, like players (2: one of them
+//                         is kicked, and the marks are checked)
 //    br_perktest 1        Specialist: chance in supply drops, pickup and death (2 bots)
 //    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
 //    br_smoketest 1       can the smoke of the zone edge be seen on every floor?
@@ -51,6 +53,8 @@ br_testsinit()
     level thread br_testbots();
     if ( getdvarint( "br_dumpmap" ) )
         level thread br_dumpmap();
+    if ( getdvarintdefault( "br_marktest", 0 ) )
+        level thread br_marktest();
     if ( getdvarintdefault( "br_smoketest", 0 ) )
         level thread br_smoketest();
     if ( getdvarintdefault( "br_zonetest", 0 ) )
@@ -435,6 +439,73 @@ br_missingspecialties()
         }
     }
     return missing;
+}
+
+// Every 2 s each bot in the lobby chooses a point, or leaves it as it is
+br_marktest()
+{
+    kick = getdvarintdefault( "br_marktest", 0 ) == 2;
+    first = level.numgametypereservedobjectives - level.releasedobjectives.size;
+    round = 0;
+    while ( level.br_phase == "lobby" )
+    {
+        wait 2;
+        if ( !isdefined( level.br_prematchdone ) || !isdefined( level.br_lootready ) )
+            continue;
+        bots = [];
+        foreach ( p in level.players )
+        {
+            if ( p is_bot() && isdefined( p.br_state ) && p.br_state == "lobby" )
+                bots[bots.size] = p;
+        }
+        foreach ( bot in bots )
+        {
+            if ( isdefined( bot.br_spawnpos ) && randomint( 2 ) )
+                continue;
+            pos = br_randomdeploypos();
+            if ( level.br_phase != "lobby" || !isdefined( bot ) || !isdefined( pos ) )
+                break;
+            bot.br_spawnpos = pos;
+            bot br_setspawnmarker( pos );
+            wait 0.05;
+        }
+        br_marklog( "round" + round, first );
+        round++;
+        if ( kick && round == 4 && bots.size > 0 )
+        {
+            kick( bots[0] getentitynumber() );
+            wait 1;
+            br_marklog( "kicked", first );
+        }
+    }
+    wait 1;
+    br_marklog( "deployed", first );
+    br_log( "marktest;done" );
+}
+
+br_marklog( when, first )
+{
+    own = 0;
+    shared = 0;
+    repeated = 0;
+    ids = [];
+    foreach ( p in level.players )
+    {
+        if ( isdefined( p.br_spawnobj ) )
+        {
+            own++;
+            repeated = repeated + isinarray( ids, p.br_spawnobj );
+            ids[ids.size] = p.br_spawnobj;
+        }
+        if ( isdefined( p.br_sharedobj ) )
+        {
+            shared++;
+            repeated = repeated + isinarray( ids, p.br_sharedobj );
+            ids[ids.size] = p.br_sharedobj;
+        }
+    }
+    used = level.numgametypereservedobjectives - level.releasedobjectives.size - first;
+    br_log( "marktest;" + when + ";players=" + level.players.size + ";own=" + own + ";shared=" + shared + ";repeated=" + repeated + ";used=" + used + ";before=" + first + ";free=" + br_objectivesfree() );
 }
 
 // Supply drops with a chance of 0, the one of the server and 100; then a bot that already
