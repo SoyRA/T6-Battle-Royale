@@ -366,7 +366,7 @@ br_refreshlanghud()
             names += "|";
         names += br_plain( self br_pt( level.br_raritynames[i] ) );
     }
-    self setclientdvars( "br_rar_names", names, "br_out_t", br_plain( self br_pt( "outside_zone" ) ), "br_out_fmt", br_plain( self br_ptf( "outside_dist", "#" ) ) );
+    self setclientdvars( "br_rar_names", names, "br_out_t", br_plain( self br_pt( "outside_zone" ) ), "br_out_fmt", br_plain( self br_ptf( "outside_dist", "#" ) ), "br_dep", br_plain( self br_pt( "deploy_key" ) ) + "|" + br_plain( self br_pt( "deploy_hint" ) ) );
     // Last: the client takes everything above as this match's
     level.br_hudsendseq++;
     self setclientdvar( "br_hud_key", level.br_hudkey + " " + level.br_hudsendseq );

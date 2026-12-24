@@ -2,7 +2,8 @@
 
 Only the transparency of the SVG counts: the image is always white, so that the
 HUD can tint it (setRGB in LUI, hudelem.color in GSC) and no dark edge shows. The
-SVGs are gray just to be visible in a browser. The size is the SVG's width and
+SVGs are gray just to be visible in a browser. The ones in COLORED keep their colors:
+they are for places that cannot tint them. The size is the SVG's width and
 height, in multiples of 4 (DXT5).
 
 Building the mod does not need this: the .iwi files are in the repository.
@@ -23,12 +24,13 @@ from PIL import Image
 HERE = Path(__file__).resolve().parent
 OUT = HERE.parent / "raw" / "images"
 CONVERTER = HERE.parents[1] / "tools" / "oat" / "bin" / "ImageConverter.exe"
+COLORED = {"br_deploy_pin", "br_deploy_cursor"}
 SCALE = 4   # drawn this much larger and averaged, for smooth edges
 
 
-def read_alpha(svg):
+def draw(svg):
     png = resvg_py.svg_to_bytes(svg_path=str(svg), zoom=SCALE)
-    return Image.open(io.BytesIO(png)).convert("RGBA").getchannel("A").reduce(SCALE)
+    return Image.open(io.BytesIO(bytes(png))).convert("RGBA").reduce(SCALE)
 
 
 def white_dds(alpha):
@@ -55,7 +57,11 @@ names = sys.argv[1:] or sorted(svg.stem for svg in HERE.glob("*.svg"))
 with tempfile.TemporaryDirectory() as folder:
     for name in names:
         dds = Path(folder) / (name + ".dds")
-        dds.write_bytes(white_dds(read_alpha(HERE / (name + ".svg"))))
+        image = draw(HERE / (name + ".svg"))
+        if name in COLORED:
+            image.save(dds, pixel_format="DXT5")
+        else:
+            dds.write_bytes(white_dds(image.getchannel("A")))
         subprocess.run([str(CONVERTER), "--t6", str(dds)], check=True, stdout=subprocess.DEVNULL)
         (OUT / (name + ".iwi")).write_bytes(dds.with_suffix(".iwi").read_bytes())
         print(name)

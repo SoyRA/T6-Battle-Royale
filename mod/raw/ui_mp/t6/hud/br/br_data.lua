@@ -27,6 +27,7 @@
 --                 severity info / warn / bang picks the icon and the color
 --   br_zm, br_mm  the zone and the corners of the map image (see
 --                 br_zonemap.lua)
+--   br_dep        "CLICK|to choose where to land": line under the deploy map
 --   br_hud_key    "match send": sent last in each full send; tells this match's
 --                 data from the last one's (BRHud.Fresh)
 -- br_view, where the player is, comes from the client script br_client.csc.

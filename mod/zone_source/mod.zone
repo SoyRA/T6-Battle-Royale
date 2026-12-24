@@ -25,6 +25,10 @@ material,br_hud_mouser
 material,br_hud_info
 material,br_hud_bang
 
+// Chosen point on the deploy map: objective icon, yellow in the image
+material,br_deploy_pin
+material,br_deploy_cursor
+
 // The zone on the minimap and on the ESC map (br_zonemap.lua). A square with a
 // round hole (the safe zone) and circle lines for the next circle in 4 widths.
 material,br_zone_hole
@@ -55,6 +59,7 @@ rawfile,ui_mp/t6/hud/brhud.lua
 rawfile,ui_mp/t6/hud/br/br_data.lua
 rawfile,ui_mp/t6/hud/br/br_draw.lua
 rawfile,ui_mp/t6/hud/br/br_zonepanel.lua
+rawfile,ui_mp/t6/hud/br/br_deploy.lua
 rawfile,ui_mp/t6/hud/br/br_player.lua
 rawfile,ui_mp/t6/hud/br/br_inventory.lua
 rawfile,ui_mp/t6/hud/br/br_gamehud.lua

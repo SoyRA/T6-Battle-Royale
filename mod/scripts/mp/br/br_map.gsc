@@ -330,6 +330,20 @@ br_itemnear( pos, dist )
     return 0;
 }
 
+// Where a player who clicks on the map lands: the very point if it is open to the sky
+// and can be walked to, else the nearest node that is
+br_deploypos( pos )
+{
+    ground = br_groundpos( pos );
+    if ( isdefined( ground ) )
+    {
+        exact = br_reachablepos( ground );
+        if ( isdefined( exact ) && abs( exact[2] - ground[2] ) < 12 )
+            return exact;
+    }
+    return br_walkablepos( pos );
+}
+
 // Walkable ground near (x,y): the bot navigation node closest to the ground
 // found. Roofs and ledges have no nodes, so they are rejected.
 br_walkablepos( pos )

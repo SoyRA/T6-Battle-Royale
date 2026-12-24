@@ -104,4 +104,6 @@ br_text_es()
     br_settext( "es", "att_swayreduc", "CPU balistica" );
     br_settext( "es", "att_tacknife", "Cuchillo tactico" );
     br_settext( "es", "perk_tacmask", "Mascara tactica" );
+    br_settext( "es", "deploy_key", "CLIC" );
+    br_settext( "es", "deploy_hint", "para elegir donde caer" );
 }

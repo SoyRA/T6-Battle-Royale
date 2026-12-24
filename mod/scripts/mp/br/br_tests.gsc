@@ -14,6 +14,7 @@
 //    br_smoketest 1       can the smoke of the zone edge be seen on every floor?
 //    br_zonetest 1        do bots always find a place to walk to inside the zone?
 //    br_circletest 1      does the zone always close on ground a player can reach?
+//    br_deploytest 1      how far from the click does a player land?
 //    br_testairdrops N    N supply drops right after the deploy
 //    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
 //    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
@@ -63,6 +64,8 @@ br_testsinit()
         level thread br_zonetest();
     if ( getdvarintdefault( "br_circletest", 0 ) )
         level thread br_circletest();
+    if ( getdvarintdefault( "br_deploytest", 0 ) )
+        level thread br_deploytest();
 }
 
 // From br_lobbyflow(), once everybody has landed
@@ -1051,6 +1054,48 @@ br_circletest()
 }
 
 // Can a player stand and walk to this exact place, on any floor?
+// Clicks on and around every floor of the map: how many land on the very point, how far
+// the others do, and how far all of them did when they went to the nearest node
+br_deploytest()
+{
+    level endon( "game_ended" );
+    while ( !isdefined( level.br_floors ) || level.br_floors.size == 0 )
+        wait 0.5;
+    wait 5;
+    clicks = 0;
+    none = 0;
+    exact = 0;
+    bad = 0;
+    moved = 0;
+    before = 0;
+    foreach ( f in level.br_floors )
+    {
+        click = f + ( randomintrange( -90, 91 ), randomintrange( -90, 91 ), 0 );
+        old = br_walkablepos( click );
+        pos = br_deploypos( click );
+        clicks++;
+        if ( !isdefined( pos ) )
+            none++;
+        else
+        {
+            d = distance2d( pos, click );
+            if ( d < 1 )
+                exact++;
+            moved += d;
+            if ( isdefined( old ) )
+                before += distance2d( old, click );
+            if ( !br_connected( pos ) || !br_checkground( pos, 60, 20 ) )
+            {
+                bad++;
+                br_log( "deploytest;BAD;" + pos );
+            }
+        }
+        wait 0.05;
+    }
+    landed = max( clicks - none, 1 );
+    br_log( "deploytest;done;clicks=" + clicks + ";none=" + none + ";exact=" + exact + ";bad=" + bad + ";moved=" + int( moved / landed ) + ";before=" + int( before / landed ) );
+}
+
 br_circleground( pos )
 {
     foreach ( f in level.br_floors )

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <!-- Chosen deploy point: a pin, in its own colors (the map cannot tint it). The tip is at
+       the center, which is where the map puts the icon -->
+  <path fill="#f2c23a" stroke="#000" stroke-width="3" stroke-linejoin="round" d="M50 50 L35.500 28 A17.500 17.500 0 1 1 64.500 28 Z"/>
+  <circle cx="50" cy="19" r="6.500" fill="#111"/>
+</svg>

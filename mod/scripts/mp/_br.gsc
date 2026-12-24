@@ -172,10 +172,10 @@ br_precache()
     precacheshader( "white" );
     precacheshader( "br_loot_icon" );   // item markers (br_hud), from the mod's mod.ff
     precacheshader( "progress_bar_fill" );
-    precacheshader( "compass_waypoint_target" );     // chosen deploy point
+    precacheshader( "br_deploy_pin" );               // chosen deploy point
     precacheshader( "br_hud_person" );               // the ones of the others
     precachelocationselector( "map_mortar_selector" );           // br_selector mortar
-    precachelocationselector( "compass_objpoint_helicopter" );   // default selector
+    precachelocationselector( "br_deploy_cursor" );              // default selector, from mod.ff
     precacheshader( "compass_supply_drop_green" );
     precachemodel( "tag_origin" );
     precachemodel( "t6_wpn_supply_drop_ally" );

@@ -244,7 +244,7 @@ br_lobbyplayer()
                 continue;
             if ( !isdefined( location ) )
                 break;
-            ground = br_walkablepos( location );
+            ground = br_deploypos( location );
             if ( isdefined( ground ) )
             {
                 self.br_spawnpos = ground;
@@ -338,14 +338,15 @@ br_selectorbitsreader()
     }
 }
 
-// br_selector "comlink" (default): the single-point selector of the escort
-// helicopter. "mortar": the mortar team selector, which draws 3 marks.
+// The game's plain selector, with a cursor of our own: the HUD writes the text
+// (br_deploy.lua), as the ones of the killstreaks bring theirs. br_selector
+// "mortar": the mortar team selector, which draws 3 marks.
 br_beginselector()
 {
     if ( getdvar( "br_selector" ) == "mortar" )
         self beginlocationmortarselection( "map_mortar_selector", 800 );
     else
-        self beginlocationcomlinkselection( "compass_objpoint_helicopter", 1500 );
+        self beginlocationselection( "br_deploy_cursor", 1500 );
 }
 
 // Selector message without flooding the chat: only if the result changed or 3 s passed
@@ -374,7 +375,7 @@ br_setspawnmarker( pos )
             br_freesharedmark();
         self.br_spawnobj = maps\mp\gametypes\_gameobjects::getnextobjid();
         objective_add( self.br_spawnobj, "active", pos );
-        objective_icon( self.br_spawnobj, "compass_waypoint_target" );
+        objective_icon( self.br_spawnobj, "br_deploy_pin" );
         objective_setinvisibletoall( self.br_spawnobj );
         objective_setvisibletoplayer( self.br_spawnobj, self );
         self notify( "br_spawnobj_changed" );

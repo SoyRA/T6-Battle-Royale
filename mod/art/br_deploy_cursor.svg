@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 100 100">
+  <!-- Cursor of the deploy map: a crosshair in its own colors (the map cannot tint it).
+       The center, where the click lands, stays open -->
+  <g transform="translate(50 50) scale(.55) translate(-50 -50)">
+  <g fill="none" stroke-linecap="round">
+    <g stroke="#000" stroke-width="11"><circle cx="50" cy="50" r="24"/><path d="M50 10V30M50 70V90M10 50H30M70 50H90"/></g>
+    <g stroke="#fff" stroke-width="5"><circle cx="50" cy="50" r="24"/><path d="M50 10V30M50 70V90M10 50H30M70 50H90"/></g>
+  </g>
+  <circle cx="50" cy="50" r="4.500" fill="#f2c23a" stroke="#000" stroke-width="2.500"/>
+</g>
+</svg>

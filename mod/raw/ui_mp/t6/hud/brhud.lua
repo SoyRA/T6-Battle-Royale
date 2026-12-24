@@ -14,6 +14,7 @@ BRHud = BRHud or {}
 require("T6.HUD.br.br_data")         -- what the server sends
 require("T6.HUD.br.br_draw")         -- layout and drawing helpers
 require("T6.HUD.br.br_zonepanel")    -- zone panel, under the minimap
+require("T6.HUD.br.br_deploy")       -- the line under the deploy map
 require("T6.HUD.br.br_player")       -- player panel: health and armor
 require("T6.HUD.br.br_inventory")    -- medkits, rarity, pickup prompt, notices
 require("T6.HUD.br.br_gamehud")      -- changes to the game's own HUD
@@ -35,6 +36,7 @@ LUI.createMenu.gametype_dm = function (Controller)
 	local Ok, Err = pcall(function ()
 		Menu:addElement(BRHud.NewGate(Controller, BRHud.ZonePanelVisible, BRHud.NewZonePanel(Controller), BRHud.MinimapHideBits))
 		Menu:addElement(BRHud.NewGate(Controller, BRHud.ZonePanelVisible, BRHud.NewAlert(Controller), BRHud.MinimapHideBits))
+		Menu:addElement(BRHud.NewGate(Controller, BRHud.DeployVisible, BRHud.NewDeployLine(Controller), BRHud.MinimapHideBits))
 		Menu:addElement(BRHud.NewGate(Controller, BRHud.PlayerHudVisible, BRHud.NewPlayerPanel(Controller), BRHud.PlayerHideBits))
 		Menu:addElement(BRHud.NewGate(Controller, BRHud.InventoryVisible, BRHud.NewInventory(Controller), BRHud.PlayerHideBits))
 		Menu:addElement(BRHud.NewMiniZoneMap(Controller))
