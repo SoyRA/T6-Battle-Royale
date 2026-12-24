@@ -147,30 +147,39 @@ br_botzone()
     limit = radius * 0.85;
     if ( isdefined( self.br_botzonetime ) )
         limit = radius * 0.6;
+    instorm = distance2d( self.origin, level.br_stormcenter ) > level.br_stormradius;
+    // The last circle closes to nothing: being next to its center is being in, or the
+    // bots would keep walking to a zone that is not there instead of playing
+    if ( radius <= 0 )
+    {
+        limit = 200;
+        if ( instorm && level.br_stormradius > 0 )
+            limit = min( limit, level.br_stormradius * 0.6 );
+    }
     if ( d < limit )
     {
-        if ( isdefined( self.br_botzonetime ) )
-        {
-            self cancelgoal( "br_zone" );
-            self.br_botzonetime = undefined;
-        }
+        self br_botleavezone();
         return 0;
     }
-    // Already taking storm damage: BO2's combat goals ("enemy_patrol", "cover")
-    // have the same priority as ours, and with them the bot fights in the storm
-    // until it dies. Drop them every tick so it keeps walking in; it can still
-    // aim and shoot while moving.
-    instorm = distance2d( self.origin, level.br_stormcenter ) > level.br_stormradius;
+    // In the storm: whoever is in a fight fights, BO2's combat AI drives. The rest get
+    // out. Walking away from somebody who is shooting is no way to survive either.
+    if ( instorm && self br_botarmed() && self br_botinfight() )
+    {
+        self br_botleavezone();
+        return 0;
+    }
+    // The zone is gone, so there is nowhere to go before using a medkit
+    if ( level.br_stormradius <= 0 && self.health < level.br_maxhealth - 45 && self.br_sticks > 0 )
+    {
+        self br_botleavezone();
+        return 0;
+    }
     // Unarmed and still safe inside the current circle: get a weapon first.
     // Walking to the next circle stops all looting, so bots deployed far from
     // the center would walk unarmed until someone knifes them.
     if ( !instorm && !self br_botarmed() )
     {
-        if ( isdefined( self.br_botzonetime ) )
-        {
-            self cancelgoal( "br_zone" );
-            self.br_botzonetime = undefined;
-        }
+        self br_botleavezone();
         if ( !isdefined( self.br_botzonelootlog ) )
         {
             self.br_botzonelootlog = 1;
@@ -178,6 +187,8 @@ br_botzone()
         }
         return 0;
     }
+    // BO2's combat goals have the same priority as ours and outlive the fight: the bot
+    // would look for an enemy it no longer sees until the storm kills it
     if ( instorm )
     {
         self cancelgoal( "enemy_patrol" );
@@ -214,6 +225,23 @@ br_botzone()
             br_log( "botstorm;" + self.name + ";pos=" + self.origin + ";target=" + target + ";hasgoal=" + self hasgoal( "br_zone" ) + ";enemy=" + self br_bothasenemy() );
     }
     return 1;
+}
+
+br_botleavezone()
+{
+    if ( !isdefined( self.br_botzonetime ) )
+        return;
+    self cancelgoal( "br_zone" );
+    self.br_botzonetime = undefined;
+}
+
+// Has an enemy it can see, or saw a moment ago
+br_botinfight()
+{
+    if ( !self br_bothasenemy() || !isalive( self.bot.threat.entity ) )
+        return 0;
+    seen = self.bot.threat.time_recent_sight;
+    return isdefined( seen ) && gettime() - seen < 1500;
 }
 
 // --- Loot ---------------------------------------------------------------
