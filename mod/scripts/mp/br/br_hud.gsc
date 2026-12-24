@@ -646,11 +646,7 @@ br_itemiconloop()
                 continue;
             }
             item = near[i];
-            // Center of the model, not its origin (a weapon's origin is at one end)
-            if ( item.br_type == "crate" )
-                c = item getpointinbounds( 0, 0, 1 ) + ( 0, 0, 8 );     // over the solid crate
-            else
-                c = item getcentroid() + ( 0, 0, level.br_iconheight );
+            c = br_iconpos( item );
             if ( !isdefined( icon.br_item ) || icon.br_item != item || icon.x != c[0] || icon.y != c[1] || icon.z != c[2] )
             {
                 icon.br_item = item;
@@ -669,6 +665,19 @@ br_itemiconloop()
                 icon.alpha = a;
         }
     }
+}
+
+// Center of the model, not its origin (a weapon's origin is at one end)
+br_iconpos( item )
+{
+    if ( item.br_type == "crate" )
+        return item getpointinbounds( 0, 0, 1 ) + ( 0, 0, 8 );     // over the solid crate
+    c = item getcentroid() + ( 0, 0, level.br_iconheight );
+    // Thrown items lie on the floor, many of them flat: that height would be under
+    // it, and the icon hidden (br_iconvisible)
+    if ( isdefined( item.br_tossed ) && c[2] < item.origin[2] )
+        c = ( c[0], c[1], item.origin[2] );
+    return c;
 }
 
 // Only icons in plain sight, and none near the crosshair while aiming down the

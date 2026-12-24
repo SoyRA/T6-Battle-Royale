@@ -95,7 +95,11 @@ br_itemseen( eye, item )
 {
     if ( item.br_type == "crate" )
         return sighttracepassed( eye, item getcentroid(), 0, item );
-    return sighttracepassed( eye, item getcentroid() + ( 0, 0, 4 ), 0, self );
+    // The centroid of a small item lying upside down is under the floor
+    target = item getcentroid();
+    if ( target[2] < item.origin[2] )
+        target = ( target[0], target[1], item.origin[2] );
+    return sighttracepassed( eye, target + ( 0, 0, 4 ), 0, self );
 }
 
 // While a weapon is being raised, the current weapon (the one a full inventory

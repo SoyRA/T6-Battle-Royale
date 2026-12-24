@@ -115,20 +115,9 @@ br_opencrate( crate )
     br_deleteitem( crate );
     playfx( level.br_fx["impact"], origin );
     br_spawnarmoritem( origin, 100 );
-    br_spawnhealthitem( br_cratefloor( origin, ( 40, 0, 0 ) ) );
+    br_spawnhealthitem( br_sidepos( origin, 40 ) );
     base = undefined;
     while ( !isdefined( base ) || level.br_weapons[base].tier == 0 )
         base = level.br_weaponlist[randomint( level.br_weaponlist.size )];
-    br_spawnweaponitem( br_cratefloor( origin, ( 0, 40, 0 ) ), base, 4, weaponclipsize( base ), weaponclipsize( base ) * 2 );
-}
-
-// Floor at floor + off (the ground next to the crate can be higher or lower);
-// the crate's own floor if there is none close
-br_cratefloor( floor, off )
-{
-    p = floor + off;
-    trace = bullettrace( p + ( 0, 0, 30 ), p - ( 0, 0, 60 ), 0, undefined );
-    if ( trace["fraction"] >= 1 )
-        return floor;
-    return trace["position"];
+    br_spawnweaponitem( br_sidepos( origin, 40 ), base, 4, weaponclipsize( base ), weaponclipsize( base ) * 2 );
 }

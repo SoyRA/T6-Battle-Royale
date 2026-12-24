@@ -155,7 +155,8 @@ br_onplayerdisconnect()
         // Remember the marker objective: after "disconnect" self can no longer be read
         objid = self.br_spawnobj;
         msg = self waittill_any_return( "disconnect", "br_spawnobj_changed" );
-        if ( msg == "disconnect" )
+        // Undefined when the player dies: waittill_any_return ends there
+        if ( isdefined( msg ) && msg == "disconnect" )
             break;
     }
     if ( isdefined( objid ) )

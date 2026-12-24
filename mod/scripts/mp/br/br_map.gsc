@@ -111,8 +111,9 @@ br_picklootpoints()
         k = far[randomint( far.size )];
         pos = undefined;
         if ( br_nodeconnected( nodes[k] ) )
-            pos = br_floorpos( nodes[k].origin );
-        if ( !isdefined( pos ) )
+            pos = br_nodefloor( nodes[k] );
+        // Loot falls back to this exact spot when nothing around it is valid
+        if ( !isdefined( pos ) || !isdefined( br_reachablepos( pos ) ) )
         {
             near[k] = -1;       // not a valid place: never again
             continue;
@@ -147,6 +148,16 @@ br_groundpos( pos )
     if ( !br_checkground( ground, 60, 20 ) )
         return undefined;
     return ground;
+}
+
+// Floor of a navigation node, with or without a roof above. A few nodes hang over a
+// hole: what is far below them is another place, maybe out of the play area.
+br_nodefloor( node )
+{
+    pos = br_floorpos( node.origin );
+    if ( isdefined( pos ) && abs( pos[2] - node.origin[2] ) < 48 )
+        return pos;
+    return undefined;
 }
 
 // Like br_groundpos, but on the floor pos is on, with or without a roof above.
@@ -232,6 +243,67 @@ br_clearwalk( from, to )
     {
         up = ( 0, 0, int( h ) );
         if ( distance( playerphysicstrace( from + up, to + up ), to + up ) < 2 )
+            return 1;
+    }
+    return 0;
+}
+
+// How much of the way from one point to the other is free of walls (1: all of it).
+// The floor is not a wall, and neither are the items lying around, which stop
+// bullettrace but not sighttracepassed.
+br_wallfree( from, to, ignore )
+{
+    trace = bullettrace( from, to, 0, ignore );
+    if ( trace["fraction"] >= 1 || trace["normal"][2] > 0.6 )
+        return 1;
+    if ( isdefined( trace["entity"] ) && isdefined( trace["entity"].br_type ) )
+        return sighttracepassed( from, to, 0, ignore );
+    return trace["fraction"];
+}
+
+// Can the longest weapon lie here in some direction without going through a wall?
+br_roomforitem( pos )
+{
+    pos = pos + ( 0, 0, 10 );
+    for ( yaw = 0; yaw < 180; yaw = yaw + 45 )
+    {
+        end = anglestoforward( ( 0, yaw, 0 ) ) * 27;
+        if ( br_wallfree( pos, pos + end ) >= 1 && br_wallfree( pos, pos - end ) >= 1 )
+            return 1;
+    }
+    return 0;
+}
+
+// Floor "dist" units to a random side of pos, for an item next to another one: with no
+// wall in between, in sight of a player standing on pos and not on top of another
+// item. pos itself if no side will do.
+br_sidepos( pos, dist )
+{
+    up = ( 0, 0, 12 );
+    start = randomint( 360 );
+    for ( i = 0; i < 8; i++ )
+    {
+        dir = anglestoforward( ( 0, start + i * 45, 0 ) );
+        // 15 more: the item has a size too
+        if ( br_wallfree( pos + up, pos + up + dir * ( dist + 15 ) ) < 1 )
+            continue;
+        side = pos + dir * dist;
+        trace = bullettrace( side + ( 0, 0, 18 ), side - ( 0, 0, 18 ), 0, undefined );
+        if ( trace["fraction"] >= 1 || trace["fraction"] <= 0 )
+            continue;
+        side = trace["position"];
+        if ( br_itemnear( side, 24 ) || !sighttracepassed( pos + ( 0, 0, 60 ), side + ( 0, 0, 5 ), 0, undefined ) )
+            continue;
+        return side;
+    }
+    return pos;
+}
+
+br_itemnear( pos, dist )
+{
+    foreach ( item in level.br_items )
+    {
+        if ( isdefined( item ) && distance( item.origin, pos ) < dist )
             return 1;
     }
     return 0;

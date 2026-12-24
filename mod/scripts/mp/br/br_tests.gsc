@@ -7,6 +7,7 @@
 //    br_selftest 1        a player gets every weapon, attachment, perk and throwable
 //    br_swaptest 1        weapon swap when the held one has attachments
 //    br_racetest 1        two bots pick up the same weapon on the same frame
+//    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
 //    br_testairdrops N    N supply drops right after the deploy
 //    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
 //    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
@@ -57,6 +58,8 @@ br_testsplaying()
         level thread br_racetest();
     if ( getdvarintdefault( "br_hazardtest", 0 ) )
         level thread br_hazardtest();
+    if ( getdvarintdefault( "br_loottest", 0 ) )
+        level thread br_loottest();
     if ( getdvarintdefault( "br_dmgtest", 0 ) )
         level thread br_dmgtest();
     if ( getdvarintdefault( "br_testairdrops", 0 ) > 0 )
@@ -76,7 +79,7 @@ br_testsdeployed()
         self thread br_swaptest();
         busy = 1;
     }
-    else if ( getdvarintdefault( "br_racetest", 0 ) || getdvarintdefault( "br_dmgtest", 0 ) )
+    else if ( getdvarintdefault( "br_racetest", 0 ) || getdvarintdefault( "br_dmgtest", 0 ) || getdvarintdefault( "br_loottest", 0 ) )
         busy = 1;
     if ( getdvarintdefault( "br_selftest", 0 ) && !isdefined( level.br_selftestrunning ) )
     {
@@ -478,6 +481,155 @@ br_hazardtest()
     br_log( "hazardtest done;checked=" + spots.size );
 }
 
+// Can every item be seen and picked up from a place where a player can stand? First
+// the loot of the map, then what a bot drops standing against a wall. Also counts the
+// models that go through a wall. Ends with "loottest;done;...".
+br_loottest()
+{
+    level endon( "game_ended" );
+    wait 2;
+    bot = undefined;
+    foreach ( p in level.br_alive )
+    {
+        if ( p is_bot() )
+            bot = p;
+    }
+    if ( !isdefined( bot ) )
+    {
+        br_log( "loottest;done;no bot" );
+        return;
+    }
+    bot freezecontrols( 1 );
+    br_testbaseline();
+    items = [];
+    foreach ( item in level.br_items )
+        items[items.size] = item;
+    result = "map" + bot br_loottestcheck( items, "map" );
+
+    // Two rounds: the items are thrown with a random turn and push
+    for ( round = 0; round < 2; round++ )
+    {
+        for ( i = 0; i < 12 && i < level.br_lootpoints.size; i++ )
+        {
+            stand = br_loottestwall( level.br_lootpoints[i] );
+            if ( !isdefined( stand ) )
+                continue;
+            bot setorigin( stand );
+            wait 0.05;
+            before = level.br_items.size;
+            bot br_giveweapon( "ballista_mp", 0, 5, 5 );
+            bot br_giveweapon( "svu_mp", 0, 5, 5 );
+            bot.br_pool["ar"] = 30;
+            bot.br_armor = 50;
+            bot.br_sticks = 1;
+            bot.br_perksowned[level.br_perklist[0]] = 1;
+            bot br_givethrowable( "frag_grenade_mp", 1 );
+            bot br_dropeverything();
+            bot takeallweapons();
+            bot br_giveweapon( "dsr50_mp", 0, 5, 5 );
+            bot br_dropweapon( "dsr50_mp" );
+            for ( k = before; k < level.br_items.size; k++ )
+                level.br_items[k].br_teststand = stand;
+            wait 0.05;
+        }
+        wait 4;         // br_tosscheck() takes up to 3.5
+        items = [];
+        foreach ( item in level.br_items )
+        {
+            if ( !isdefined( item.br_baseline ) )
+                items[items.size] = item;
+        }
+        result = result + ";drop" + round + bot br_loottestcheck( items, "drop" );
+        br_selftestcleanup();
+        wait 0.1;
+    }
+    br_log( "loottest;done;" + result );
+}
+
+// Checks each item from the first place around it where a player can stand and see it
+br_loottestcheck( items, kind )
+{
+    lost = 0;
+    walls = 0;
+    foreach ( n, item in items )
+    {
+        seen = self br_loottestfind( item );
+        if ( !seen )
+        {
+            // Something that moves can be in the way (the cable cars of Downhill)
+            wait 1;
+            seen = self br_loottestfind( item );
+            br_log( "loottest;retry;" + item.br_type + ";" + item.origin + ";seen=" + seen );
+        }
+        free = br_itemfree( item );
+        if ( !seen )
+            lost++;
+        if ( free < 1 )
+            walls++;
+        if ( !seen || free < 1 )
+        {
+            from = "-";
+            if ( isdefined( item.br_teststand ) )
+                from = item.br_teststand;
+            br_log( "loottest;" + kind + ";" + item.br_type + ";seen=" + seen + ";free=" + free + ";pos=" + item.origin + ";ang=" + item.angles + ";from=" + from );
+        }
+        if ( n % 4 == 0 )
+            wait 0.05;
+    }
+    return ";items=" + items.size + ";lost=" + lost + ";walls=" + walls;
+}
+
+// Is there a place around the item where a player can stand and see it?
+br_loottestfind( item )
+{
+    if ( isdefined( item.br_teststand ) && self br_loottestsee( item, item.br_teststand ) )
+        return 1;
+    foreach ( d in strtok( "0 20 28 40 70", " " ) )
+    {
+        for ( yaw = 0; yaw < 360; yaw = yaw + 30 )
+        {
+            // Out of the way for a moment: some items are solid for the traces
+            // that look for the floor
+            pos = item.origin;
+            item.origin = pos + ( 0, 0, 5000 );
+            stand = br_reachablepos( pos - ( 0, 0, 8 ) + anglestoforward( ( 0, yaw, 0 ) ) * int( d ) );
+            item.origin = pos;
+            if ( isdefined( stand ) && self br_loottestsee( item, stand ) )
+                return 1;
+            if ( d == "0" )
+                break;
+        }
+    }
+    return 0;
+}
+
+// Would a player standing there, looking at the item, get it? (br_finditeminview)
+br_loottestsee( item, stand )
+{
+    return distance( stand, item.origin ) <= 110 && br_itemseen( stand + ( 0, 0, 60 ), item );
+}
+
+// Where a player walking from pos towards the nearest wall ends up, against it
+br_loottestwall( pos )
+{
+    best = undefined;
+    bestd = 300;
+    up = ( 0, 0, 18 );
+    for ( yaw = 0; yaw < 360; yaw = yaw + 45 )
+    {
+        end = playerphysicstrace( pos + up, pos + up + anglestoforward( ( 0, yaw, 0 ) ) * 300 );
+        d = distance( end, pos + up );
+        if ( d >= bestd )
+            continue;
+        stand = br_reachablepos( end );
+        if ( !isdefined( stand ) )
+            continue;
+        best = stand;
+        bestd = d;
+    }
+    return best;
+}
+
 // Writes to the log every place where a player or a supply drop can land (always
 // on a navigation node) and where loot can appear, to draw them over the minimap
 // (tools/draw_map.py). Two separate checks tell whether each one is in the play
@@ -528,7 +680,7 @@ br_dumpmap()
     {
         if ( n.type != "Path" || !br_nodeconnected( n ) )
             continue;
-        g = br_floorpos( n.origin );
+        g = br_nodefloor( n );
         if ( !isdefined( g ) )
         {
             br_log( "map;badnode;" + n.origin + ";hazard=" + br_nearhazard( n.origin ) );

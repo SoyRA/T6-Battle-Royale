@@ -47,10 +47,14 @@ br_spawnallloot()
 br_spawnrandomloot( point )
 {
     pos = undefined;
-    for ( t = 0; t < 4 && !isdefined( pos ); t++ )
+    for ( t = 0; t < 4; t++ )
     {
-        p = point + ( randomintrange( -150, 150 ), randomintrange( -150, 150 ), 0 );
-        pos = br_reachablepos( p );
+        p = br_reachablepos( point + ( randomintrange( -150, 150 ), randomintrange( -150, 150 ), 0 ) );
+        if ( !isdefined( p ) )
+            continue;
+        pos = p;
+        if ( br_roomforitem( p ) )
+            break;
     }
     if ( !isdefined( pos ) )
         pos = point;
@@ -64,7 +68,7 @@ br_spawnrandomloot( point )
             rarity = 0;
         br_spawnweaponitem( pos, base, rarity, weaponclipsize( base ), 0 );
         // Ammo next to the weapon
-        br_spawnammoitem( pos + ( 20, 20, 0 ), level.br_weapons[base].ammotype, level.br_ammoamount[level.br_weapons[base].ammotype] );
+        br_spawnammoitem( br_sidepos( pos, 28 ), level.br_weapons[base].ammotype, level.br_ammoamount[level.br_weapons[base].ammotype] );
     }
     else if ( r < 52 )
     {
@@ -118,13 +122,87 @@ br_newitem( pos, model, type, namekey, namearg, argiskey )
 {
     item = spawn( "script_model", pos + ( 0, 0, 8 ) );
     item setmodel( model );
-    item.angles = ( 0, randomint( 360 ), 0 );
     item.br_type = type;
+    br_freeyaw( item );
     item.br_namekey = namekey;
     item.br_namearg = namearg;
     item.br_nameargkey = argiskey;
     level.br_items[level.br_items.size] = item;
     return item;
+}
+
+// Turns the item at random, but not through a wall: a player's hull fits where it is,
+// and a rifle is longer than that. In a tight spot, the turn that fits best.
+br_freeyaw( item )
+{
+    start = randomint( 360 );
+    best = start;
+    bestfree = -1;
+    for ( i = 0; i < 8; i++ )
+    {
+        yaw = ( start + i * 45 ) % 360;
+        item.angles = ( 0, yaw, 0 );
+        free = br_itemfree( item );
+        if ( free >= 1 )
+            return;
+        if ( free > bestfree )
+        {
+            best = yaw;
+            bestfree = free;
+        }
+    }
+    item.angles = ( 0, best, 0 );
+}
+
+// How much of the model is out of the walls (1: all of it), from its center to its
+// four ends
+br_itemfree( item )
+{
+    ends = br_itemends( item );
+    free = 1;
+    for ( i = 1; i < 5; i++ )
+        free = min( free, br_wallfree( ends[0], ends[i], item ) );
+    return free;
+}
+
+// Center of the model and its four ends. getpointinbounds() follows the size and the
+// angles of each model. The box is taller than small models: with the item upside
+// down its center is under the floor, hence the lift.
+br_itemends( item )
+{
+    ends = [];
+    ends[0] = item getpointinbounds( 0, 0, 0 );
+    ends[1] = item getpointinbounds( 1, 0, 0 );
+    ends[2] = item getpointinbounds( -1, 0, 0 );
+    ends[3] = item getpointinbounds( 0, 1, 0 );
+    ends[4] = item getpointinbounds( 0, -1, 0 );
+    lift = item.origin[2] + 2 - ends[0][2];
+    if ( lift > 0 )
+    {
+        for ( i = 0; i < 5; i++ )
+            ends[i] = ends[i] + ( 0, 0, lift );
+    }
+    return ends;
+}
+
+// Slides an item that stopped partly inside a wall out of it, if there is room
+br_pushout( item )
+{
+    ends = br_itemends( item );
+    shift = ( 0, 0, 0 );
+    for ( i = 1; i < 5; i++ )
+    {
+        free = br_wallfree( ends[0], ends[i], item );
+        if ( free < 1 )
+            shift = shift - ( ends[i] - ends[0] ) * ( 1.05 - free );
+    }
+    shift = ( shift[0], shift[1], 0 );
+    if ( br_wallfree( ends[0], ends[0] + shift, item ) < 1 )
+        return;
+    old = item.origin;
+    item.origin = old + shift;
+    if ( br_itemfree( item ) < 1 )
+        item.origin = old;
 }
 
 br_spawnweaponitem( pos, weapon, rarity, clip, stock )
@@ -201,5 +279,58 @@ br_deleteitem( item )
 // Drops an item with a small push
 br_tossitem( item )
 {
+    // Where a player stands under it. Not a bullettrace: other items would stop it.
+    stand = playerphysicstrace( item.origin, item.origin - ( 0, 0, 8000 ) );
     item physicslaunch( item.origin, ( randomintrange( -30, 30 ), randomintrange( -30, 30 ), 20 ) );
+    item.br_tossed = 1;
+    item thread br_tosscheck( stand );
+}
+
+// A thrown item can roll off the map or end up behind a thin wall. If nobody can pick
+// it up where it stops, or it never stops (a steep slope), it goes back to the spot it
+// fell from. Falling to a lower floor is fine.
+br_tosscheck( stand )
+{
+    self endon( "death" );
+    step = 1000;
+    for ( t = 0; t < 12 && step > 0.1; t++ )
+    {
+        last = self.origin;
+        wait 0.25;
+        step = distance( last, self.origin );
+    }
+    stopped = step < 2;     // items in a pile never lie quite still
+    if ( stopped && br_itemfree( self ) < 1 )
+        br_pushout( self );
+    if ( stopped && ( br_itemseenfrom( self, stand ) || br_itemreachable( self ) ) )
+        return;
+    br_log( "tossback;" + self.br_type + ";" + self.origin + ";" + stand );
+    self.origin = br_sidepos( stand, 28 ) + ( 0, 0, 8 );
+    br_freeyaw( self );
+    self.br_tossed = undefined;     // placed over the floor, like the map's loot
+}
+
+// Can a player standing there pick the item up?
+br_itemseenfrom( item, stand )
+{
+    return distance( stand, item.origin ) <= 110 && item br_itemseen( stand + ( 0, 0, 60 ), item );
+}
+
+// Is there a place next to the item where a player can walk to and pick it up?
+br_itemreachable( item )
+{
+    // Everything a dead player had lands at once: not all of it in the same frame
+    wait randomfloat( 0.5 );
+    foreach ( d in strtok( "0 28 50", " " ) )
+    {
+        for ( yaw = 0; yaw < 360; yaw = yaw + 45 )
+        {
+            stand = br_reachablepos( item.origin + anglestoforward( ( 0, yaw, 0 ) ) * int( d ) );
+            if ( isdefined( stand ) && br_itemseenfrom( item, stand ) )
+                return 1;
+            if ( d == "0" )
+                break;
+        }
+    }
+    return 0;
 }
