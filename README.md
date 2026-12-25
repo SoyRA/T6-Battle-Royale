@@ -26,7 +26,7 @@ The screenshots are from a game in Spanish; the mod is also in English.
 - **Supply drops** with armor, a medkit and a legendary weapon.
 - **Its own HUD:** zone timer, players alive, kills, health, armor, medkits and alerts.
 - **Reduced damage**, so fights last longer than in the normal game.
-- **Bots** that loot, heal and run from the zone.
+- **Bots** that loot, heal and run from the zone. Also works with [Bot Warfare](#bots).
 - **English and Spanish.** Every player sees the language of their game.
 - No XP, ranks or unlocks by default, so your statistics stay as they are.
 
@@ -65,7 +65,8 @@ the game downloads the mod by itself.
 3. Open Plutonium T6 multiplayer, go to **Mods** and load **Battle Royale**.
 4. Create a private match, choose **Free-for-All** and a map, and start.
 5. To play with bots, type `spawnbot 6` in the console (6 is how many) during the countdown of the
-   start. Do it before the deploy map opens, because the console does not open on top of it.
+   start. Do it before the deploy map opens, because the console does not open on top of it. More in
+   [Bots](#bots).
 
 The mod sets the rules of the match (one life, no time or score limit...), so the options of the game
 mode do not matter. It needs 2 players to start, and bots count. The friends who join you need the
@@ -100,9 +101,31 @@ First set up a normal server with the
    +set fs_game mods/mp_br +exec br_dedicated.cfg +map_rotate
    ```
 
-To fill the server with bots, type `spawnbot 6` in its console.
+Load the mod only with `fs_game`. To play with bots, see [Bots](#bots).
 
-Load the mod only with `fs_game`.
+### Bots
+
+The mod works with the game's own bots and with
+[Bot Warfare](https://github.com/ineedbots/t6_bot_warfare). In both cases they loot, fight and run from the
+zone.
+
+- **The game's bots:** type `spawnbot 6` in the console (6 is how many) during the countdown of the start.
+  They leave when the match ends, so type it again in the next one. It does not work from a configuration file.
+- **Bot Warfare** (tested with 1.2.0 on a dedicated server): install it as its page says. It can add the bots
+  by itself in every match, from the server's configuration:
+
+  ```
+  set bots_manage_fill 8         // How many bots
+  set bots_manage_fill_mode 1    // Count only the bots, not the players
+  set br_minplayers 9            // One more than the bots: the match waits for a player
+  ```
+
+  Bots count for `br_minplayers`. If it is not higher than the number of bots, they start playing on their
+  own while the server is empty.
+
+  Do not use `bots_team spectator` with `bots_team_force 1`: the bots die before landing and the match never
+  starts. The other team settings change nothing, because there are no teams. The difficulty of the bots is
+  the one of Bot Warfare (`bots_skill`).
 
 ## Settings
 
