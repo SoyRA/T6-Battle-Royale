@@ -176,9 +176,9 @@ br_chatcommands()
                     radius = int( args[1] );
                 level.br_stormradius = radius;
                 level.br_stormcenter = player.origin - anglestoforward( ( 0, player getplayerangles()[1], 0 ) ) * radius;
-                br_updatestormfx();
+                br_wallset();
                 br_setzonemap( 1, 0, level.br_stormcenter, radius, level.br_stormcenter, radius );
-                br_log( "zone;" + player.origin + ";radius=" + radius + ";smoke=" + level.br_wallfx.size );
+                br_log( "zone;" + player.origin + ";radius=" + radius );
                 break;
             case "start":
                 level.br_forcestart = 1;

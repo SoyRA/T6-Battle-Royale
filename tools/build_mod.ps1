@@ -40,6 +40,10 @@ if ($wanted -ne (($listed | Sort-Object) -join ' ') -or $wanted -ne (($onDisk | 
     throw 'The HUD modules in hud\br, brhud.lua and mod.zone do not match'
 }
 
+# The models of the zone wall are not in the repository
+python -I (Join-Path $PSScriptRoot 'make_wall.py')
+if ($LASTEXITCODE -ne 0) { throw 'make_wall.py failed' }
+
 # 1) mod.ff (ui_mp and common_mp give the base assets the zone refers to)
 $out = Join-Path $src 'zone_out\mod'
 Remove-Item $out -Recurse -Force -ErrorAction SilentlyContinue

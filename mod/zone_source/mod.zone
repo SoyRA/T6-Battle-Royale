@@ -47,6 +47,35 @@ material,mc/br_medkit_case
 xmodel,br_armor_plate
 xmodel,br_medkit_case
 
+// The red wall at the edge of the zone: its material and image come from build_models.py
+// too, and the models from tools/make_wall.py. Each covers 180 units of radius.
+material,mc/br_zone_wall
+xmodel,br_zone_wall_0
+xmodel,br_zone_wall_1
+xmodel,br_zone_wall_2
+xmodel,br_zone_wall_3
+xmodel,br_zone_wall_4
+xmodel,br_zone_wall_5
+xmodel,br_zone_wall_6
+xmodel,br_zone_wall_7
+xmodel,br_zone_wall_8
+xmodel,br_zone_wall_9
+xmodel,br_zone_wall_10
+xmodel,br_zone_wall_11
+xmodel,br_zone_wall_12
+xmodel,br_zone_wall_13
+xmodel,br_zone_wall_14
+xmodel,br_zone_wall_15
+xmodel,br_zone_wall_16
+xmodel,br_zone_wall_17
+xmodel,br_zone_wall_18
+xmodel,br_zone_wall_19
+xmodel,br_zone_wall_20
+xmodel,br_zone_wall_21
+xmodel,br_zone_wall_22
+xmodel,br_zone_wall_23
+xmodel,br_zone_wall_24
+
 // LUI HUD. The game's hud.lua requires T6.HUD.gametypes.oic and then
 // builds LUI.createMenu["gametype_" .. g_gametype] if it exists. Our oic.lua only
 // loads brhud.lua, which defines gametype_dm: a new HUD element, no game file copied.

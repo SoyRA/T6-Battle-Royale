@@ -71,7 +71,6 @@ br_initmapdata()
     level.br_minspawnz = minz;
     level.br_startradius = maxdist * 1.15 + 400;
     level.br_traceheight = maxz + 2500;
-    level.br_wallz = minz;
 }
 
 // Picks br_lootcount places for loot among the bots' navigation nodes: they cover
@@ -131,8 +130,8 @@ br_picklootpoints()
     br_log( "lootpoints;" + picked.size + ";nodes=" + nodes.size + ";gap=" + int( gap ) );
 }
 
-// Every place the bots' navigation reaches, on all floors: where the zone smoke has to be
-// seen (br_smokepoints) and where bots can walk to (br_floorinside). Takes a few seconds,
+// Every place the bots' navigation reaches, on all floors: where the zone can close
+// (br_nextzone) and where bots can walk to (br_floorinside). Takes a few seconds,
 // spread over many frames.
 br_findfloors()
 {

@@ -1,5 +1,5 @@
 // =====================================================================
-//  Battle Royale T6 - Zone (storm): phases, smoke wall, damage outside the zone
+//  Battle Royale T6 - Zone (storm): phases, red wall, damage outside the zone
 //  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
 // =====================================================================
 #include common_scripts\utility;
@@ -38,8 +38,7 @@ br_stormflow()
     level.br_stormdmg[3] = 4;
     level.br_stormdmg[4] = 7;
     level.br_stormdmg[5] = 10;
-    br_updatestormfx();
-    level thread br_stormfxrefresh();
+    br_wallset();
 
     waittime = level.br_firstwait;
     shrinktime = level.br_shrinktime;
@@ -71,13 +70,12 @@ br_stormflow()
         steps = int( shrinktime );
         if ( steps < 1 )
             steps = 1;
+        level thread br_wallshrink( startcenter, startradius, nextcenter, nextradius, steps );
         for ( s = 1; s <= steps; s++ )
         {
             frac = s / steps;
             level.br_stormcenter = startcenter + ( nextcenter - startcenter ) * frac;
             level.br_stormradius = startradius + ( nextradius - startradius ) * frac;
-            if ( s % 2 == 0 || s == steps )
-                br_updatestormfx();
             wait 1;
         }
 
@@ -165,159 +163,140 @@ br_soundall( alias )
         p playlocalsound( alias );
 }
 
-// The edge smoke is a one-shot effect that fades after a few seconds. While the
-// zone is not moving, trigger it again so the edge stays visible.
-br_stormfxrefresh()
+// =====================================================================
+//  WALL AT THE EDGE OF THE ZONE
+// =====================================================================
+// One red sheet around the whole zone. A script cannot change the size of a model, so it is
+// part of a very tall funnel, almost upright: going up 9000 units, the circle at the height
+// of the ground gets 180 smaller. Then the next model, 180 smaller, takes its place. The
+// numbers are the ones of tools/make_wall.py.
+
+// Puts the wall at the current zone, still
+br_wallset()
 {
-    for ( ;; )
-    {
-        // Checked every second and triggered 4 s after the last time: any longer
-        // and there are gaps without smoke
-        wait 1;
-        if ( level.br_gameover )
-            return;
-        if ( !isdefined( level.br_wallfx ) )
-            continue;
-        if ( isdefined( level.br_wallfxtime ) && gettime() - level.br_wallfxtime < 4000 )
-            continue;
-        foreach ( fx in level.br_wallfx )
-            triggerfx( fx );
-        level.br_wallfxtime = gettime();
-    }
+    // The circle has its exact size at one height: the average floor
+    places = level.br_spawnorigins;
+    if ( isdefined( level.br_floors ) && level.br_floors.size > 0 )
+        places = level.br_floors;
+    sum = 0;
+    foreach ( p in places )
+        sum += p[2];
+    level.br_wallground = level.br_center[2];
+    if ( places.size > 0 )
+        level.br_wallground = sum / places.size;
+    level.br_wallstart = undefined;
+    if ( isdefined( level.br_wall ) )
+        level.br_wall delete();
+    if ( level.br_stormradius > 0 )
+        level.br_wall = br_wallnew( level.br_stormcenter, level.br_stormradius, br_wallindex( level.br_stormradius ) );
 }
 
-br_updatestormfx()
+// The model for a radius: number i goes from ( i + 1 ) * 180 down to i * 180
+br_wallindex( radius )
 {
-    level.br_wallfxtime = gettime();
-    if ( isdefined( level.br_wallfx ) )
-    {
-        foreach ( fx in level.br_wallfx )
-            fx delete();
-    }
-    level.br_wallfx = [];
-    foreach ( pos in br_smokepoints( level.br_stormcenter, level.br_stormradius, level.br_floors ) )
-    {
-        fx = spawnfx( level.br_fx["wall"], pos );
-        triggerfx( fx );
-        level.br_wallfx[level.br_wallfx.size] = fx;
-    }
+    i = int( radius / 180 );
+    if ( i * 180 >= radius && i > 0 )
+        i--;
+    if ( i >= level.br_wallcount )
+        i = level.br_wallcount - 1;
+    return i;
 }
 
-// Where the smoke of a zone edge goes, 64 points at most: first every floor a player can
-// walk on ("floors", see br_findfloors), under a roof or not, and with what is left the
-// rest of the circle as seen from the sky (out of the play area, and roofs with no smoke
-// under them).
-br_smokepoints( center, radius, floors )
+br_wallpos( center, radius, i )
 {
-    points = [];
-    if ( radius < 50 )
-        return points;
-    if ( isdefined( floors ) )
+    return ( center[0], center[1], level.br_wallground + 300 + ( ( i + 1 ) * 180 - radius ) * 50 );
+}
+
+br_wallnew( center, radius, i )
+{
+    wall = spawn( "script_model", br_wallpos( center, radius, i ) );
+    wall setmodel( "br_zone_wall_" + i );
+    wall notsolid();
+    wall.br_index = i;
+    return wall;
+}
+
+// Closes the wall in "time" seconds, one model after another
+br_wallshrink( center, radius, nextcenter, nextradius, time )
+{
+    level endon( "game_ended" );
+    // For br_walledge
+    level.br_wallfrom = center;
+    level.br_wallfromradius = radius;
+    level.br_wallto = nextcenter;
+    level.br_walltoradius = nextradius;
+    level.br_walltime = time * 1000;
+    level.br_wallstart = gettime();
+    done = 0;
+    while ( done < time && isdefined( level.br_wall ) )
     {
-        spots = br_smokefloors( center, radius, floors );
-        // One point every ~90 units of edge (150 looks patchy), fewer if there are too many
-        gap = 90;
-        points = br_smokespread( spots, gap );
-        while ( points.size > 64 )
+        now = radius + ( nextradius - radius ) * done / time;
+        i = br_wallindex( now );
+        // Until this model has to give way to the next one, or the end
+        until = time;
+        if ( i * 180 > nextradius )
+            until = int( ( radius - i * 180 ) / ( radius - nextradius ) * time * 20 + 1 ) / 20;
+        if ( until > time )
+            until = time;
+        if ( until - done < 0.05 )
+            until = done + 0.05;
+        if ( level.br_wall.br_index != i )
         {
-            gap = gap * 1.15;
-            points = br_smokespread( spots, gap );
+            old = level.br_wall;
+            level.br_wall = br_wallnew( center + ( nextcenter - center ) * done / time, now, i );
+            old delete();
         }
+        end = until / time;
+        level.br_wall moveto( br_wallpos( center + ( nextcenter - center ) * end, radius + ( nextradius - radius ) * end, i ), until - done );
+        wait until - done;
+        done = until;
     }
-
-    count = int( 6.2832 * radius / 90 );
-    if ( count < 12 )
-        count = 12;
-    step = 360 / count;
-    sky = [];
-    for ( i = 0; i < count; i++ )
-    {
-        pos = center + anglestoforward( ( 0, step * i, 0 ) ) * radius;
-        // On the real ground at that point: a fixed height would leave it buried
-        // or floating depending on the area
-        trace = bullettrace( ( pos[0], pos[1], level.br_maxspawnz + 600 ), ( pos[0], pos[1], level.br_wallz - 300 ), 0, undefined );
-        if ( trace["fraction"] < 1 )
-            pos = trace["position"];
-        else
-            pos = ( pos[0], pos[1], level.br_wallz );
-        if ( !br_smokenear( points, pos, 90 ) && !br_smokebelow( points, pos, 150 ) )
-            sky[sky.size] = pos;
-    }
-    left = 64 - points.size;
-    if ( left > sky.size )
-        left = sky.size;
-    for ( i = 0; i < left; i++ )
-        points[points.size] = sky[int( i * sky.size / left )];
-    return points;
+    if ( nextradius <= 0 && isdefined( level.br_wall ) )
+        level.br_wall delete();
 }
 
-// The points of the edge next to the given floors, each on its own floor
-br_smokefloors( center, radius, floors )
+// Center and radius of the wall as it is seen: it moves smoothly, and the zone
+// (br_stormcenter, br_stormradius) once a second
+br_walledge()
 {
-    spots = [];
-    foreach ( f in floors )
+    edge = [];
+    edge["center"] = level.br_stormcenter;
+    edge["radius"] = level.br_stormradius;
+    if ( isdefined( level.br_wallstart ) )
     {
-        d = distance2d( f, center );
-        if ( d < 1 || abs( d - radius ) > 150 )
-            continue;
-        k = radius / d;
-        edge = ( center[0] + ( f[0] - center[0] ) * k, center[1] + ( f[1] - center[1] ) * k, f[2] );
-        // Past a wall it is another place, with its own floors
-        if ( br_wallfree( f + ( 0, 0, 40 ), edge + ( 0, 0, 40 ) ) < 1 )
-            continue;
-        trace = bullettrace( edge + ( 0, 0, 40 ), edge - ( 0, 0, 100 ), 0, undefined );
-        if ( trace["fraction"] > 0 && trace["fraction"] < 1 )
-            spots[spots.size] = trace["position"];
+        k = ( gettime() - level.br_wallstart ) / level.br_walltime;
+        if ( k > 1 )
+            k = 1;
+        edge["center"] = level.br_wallfrom + ( level.br_wallto - level.br_wallfrom ) * k;
+        edge["radius"] = level.br_wallfromradius + ( level.br_walltoradius - level.br_wallfromradius ) * k;
     }
-    return spots;
+    return edge;
 }
 
-// Leaves out the spots closer than "gap" to another one on the same floor
-br_smokespread( spots, gap )
+// How far out of the wall the player is; negative inside
+br_walldist()
 {
-    points = [];
-    foreach ( s in spots )
-    {
-        if ( !br_smokenear( points, s, gap ) )
-            points[points.size] = s;
-    }
-    return points;
+    edge = br_walledge();
+    return distance2d( self.origin, edge["center"] ) - edge["radius"];
 }
 
-br_smokenear( points, pos, dist )
-{
-    foreach ( p in points )
-    {
-        if ( abs( p[2] - pos[2] ) < 96 && distance2d( p, pos ) < dist )
-            return 1;
-    }
-    return 0;
-}
-
-// A roof over smoke that is already in the room below needs none of its own
-br_smokebelow( points, pos, dist )
-{
-    foreach ( p in points )
-    {
-        if ( pos[2] - p[2] >= 96 && distance2d( p, pos ) < dist )
-            return 1;
-    }
-    return 0;
-}
-
+// =====================================================================
+//  OUTSIDE THE ZONE
+// =====================================================================
 br_stormplayerloop()
 {
     self endon( "disconnect" );
     self endon( "death" );
     self.br_outside = 0;
+    self.br_stormnexthit = 0;
     for ( ;; )
     {
-        wait 1;
+        self br_stormtick();
         if ( level.br_gameover )
             return;
         if ( self.br_state != "alive" || !isdefined( level.br_stormradius ) )
             continue;
-        d = distance2d( self.origin, level.br_stormcenter ) - level.br_stormradius;
+        d = self br_walldist();
         if ( d > 0 )
         {
             if ( !self.br_outside )
@@ -331,6 +310,7 @@ br_stormplayerloop()
             // Damage per second by phase (level.br_stormdmg). The engine scales
             // it x1.25 because playermaxhealth is 125.
             dmg = level.br_stormdmg[level.br_stormphase];
+            self.br_stormnexthit = gettime() + 1000;
             self.br_stormdamage = 1;
             self.br_lastdmgstorm = gettime();
             self br_stormhit( dmg );
@@ -344,6 +324,34 @@ br_stormplayerloop()
             self.br_hud_stormoverlay.alpha = 0;
             self br_sendoutside( "" );
         }
+    }
+}
+
+// Waits for the next check of br_stormplayerloop: a second, or less when the player goes
+// through the wall, so that the red screen and the hit come on touching it. Going in and
+// out does not hurt more than once a second.
+br_stormtick()
+{
+    end = gettime() + 1000;
+    if ( self.br_outside && self.br_stormnexthit < end )
+        end = self.br_stormnexthit;
+    for ( ;; )
+    {
+        wait 0.05;
+        if ( isdefined( level.br_stormradius ) && self.br_state == "alive" && !level.br_gameover )
+        {
+            out = self br_walldist() > 0;
+            if ( out && !self.br_outside )
+            {
+                self.br_outside = 1;
+                self.br_hud_stormoverlay.alpha = 0.25;
+                end = self.br_stormnexthit;
+            }
+            else if ( !out && self.br_outside )
+                return;
+        }
+        if ( gettime() >= end )
+            return;
     }
 }
 

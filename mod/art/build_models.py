@@ -1,4 +1,5 @@
-"""Builds the 3D models of the mod from scratch: armor plate and medical case.
+"""Builds the 3D models of the mod from scratch: armor plate and medical case. Also the material
+and the image of the red wall of the zone, whose models come from tools/make_wall.py.
 
 Geometry and textures come from this file; nothing is taken from the game. Writes to
 mod/raw: model_export/<name>_lod<n>.gltf, xmodel/<name>.json, materials/mc/<name>.json
@@ -152,6 +153,12 @@ def finish(t, name, wearcol, wear=1.0, dirt=(52, 46, 36), strength=5, fabric=Non
     save_image(name + '_c', small(c), 'DXT1')
     save_image(name + '_n', Image.merge('RGB', (nx, ny, Image.new('L', nx.size))), 'BC5')
     save_image(name + '_s', Image.merge('RGBA', (spec, spec, spec, g)), 'DXT5')
+def save_plain(name, image, kind):
+    """One .iwi of any shape, without smaller copies"""
+    with tempfile.TemporaryDirectory() as folder:
+        dds = Path(folder) / (name + '.dds'); image.save(dds, pixel_format=kind)
+        subprocess.run([str(CONVERTER), '--t6', str(dds)], check=True, stdout=subprocess.DEVNULL)
+        (RAW / 'images' / (name + '.iwi')).write_bytes(dds.with_suffix('.iwi').read_bytes())
 def save_image(name, image, kind):
     """One .iwi with all its smaller copies (Pillow writes a .dds without them)"""
     with tempfile.TemporaryDirectory() as folder:
@@ -353,3 +360,26 @@ for name, texture, model, scale in (('br_armor_plate', armor_texture, armor_mode
         print(name, 'lod', DETAIL, mesh['accessors'][3]['count'] // 3, 'triangles')
     write(RAW / 'xmodel' / (name + '.json'), {'$schema': 'http://openassettools.dev/schema/xmodel.v1.json', '_game': 't6', '_type': 'xmodel', '_version': 2, 'flags': 0,
         'lightingOriginOffset': dict(x=0.0, y=0.0, z=0.5), 'lightingOriginRange': 0.5, 'lods': lods, 'type': 'rigid'})
+
+
+def wall_material(name):
+    """Transparent, unlit and seen from both sides; it does not hide what is drawn after it"""
+    state = dict(alphaTest='disabled', blendOpAlpha='disabled', blendOpRgb='disabled', colorWriteAlpha=False, colorWriteRgb=True, cullFace='none', depthTest='less_equal', depthWrite=False,
+        dstBlendAlpha='zero', dstBlendRgb='zero', polygonOffset='offset2', polymodeLine=True, srcBlendAlpha='one', srcBlendRgb='one')
+    states = [dict(state, alphaTest='gt0', blendOpAlpha='add', blendOpRgb='add', colorWriteAlpha=True, dstBlendAlpha='one', dstBlendRgb='invsrcalpha', polygonOffset='offset0', polymodeLine=False,
+        srcBlendAlpha='invdestalpha', srcBlendRgb='srcalpha'), state, dict(state, blendOpRgb='add', colorWriteAlpha=True, dstBlendRgb='one', polygonOffset='offset0', polymodeLine=False)]
+    # Clamped upwards, or the clear end of the image would show at the bottom of the wall
+    sampler = dict(clampU=False, clampV=True, clampW=True, filter='linear', mipMap='disabled')
+    return {'$schema': 'http://openassettools.dev/schema/material.v1.json', '_game': 't6', '_type': 'material', '_version': 1, 'cameraRegion': 'emissiveTrans',
+        'constants': [dict(literal=[1.0, 0.0, 0.0, 1.0], name='scaleRGB')], 'contents': 1, 'gameFlags': [], 'layeredSurfaceTypes': 536870912, 'sortKey': 40,
+        'stateBits': states, 'stateBitsEntry': [-1, -1, 0, 0] + [-1] * 28 + [1, -1, -1, 2], 'stateFlags': 21, 'surfaceFlags': 0, 'surfaceTypeBits': 0,
+        'techniqueSet': 'mc_unlit_blend_588ewzff', 'textureAtlas': dict(columns=1, rows=1),
+        'textures': [dict(image=name, isMatureContent=False, name='colorMap', semantic='colorMap', samplerState=sampler)]}
+
+
+# The red of the zone on the minimap, plain: 62% opaque, and it fades out at the top
+wall = Image.new('RGBA', (8, 256))
+for y in range(256):
+    t = min(1, y / 250); wall.paste((209, 41, 33, round(255 * .62 * t * t * (3 - 2 * t))), (0, y, 8, y + 1))
+save_plain('br_zone_wall', wall, 'DXT5')
+write(RAW / 'materials' / 'mc' / 'br_zone_wall.json', wall_material('br_zone_wall'))

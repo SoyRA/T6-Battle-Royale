@@ -22,7 +22,8 @@ The screenshots are from a game in Spanish; the mod is also in English.
 - **Deploy map:** click where you want to land during the countdown, and change your mind until it ends.
 - **Loot:** 33 weapons in 5 rarities, attachments, perks, ammo, armor, medkits and grenades, with
   markers in the color of the item. Dead players drop everything they carried.
-- **Closing zone** in 5 phases, drawn on the minimap and on the map of the ESC menu.
+- **Closing zone** in 5 phases, with a tall red wall at its edge that hurts as soon as you go through it. It is
+  also drawn on the minimap and on the map of the ESC menu.
 - **Supply drops** with armor, a medkit and a legendary weapon.
 - **Its own HUD:** zone timer, players alive, kills, health, armor, medkits and alerts.
 - **Reduced damage**, so fights last longer than in the normal game.
@@ -184,9 +185,9 @@ game is with `-GameDir`, or once with the `BO2_DIR` environment variable. In Pow
 | `mod\scripts\mp` | Server scripts (GSC): `_br.gsc` and one module per topic in `br\` |
 | `mod\raw`, `mod\zone_source` | HUD (LUI: `brhud.lua` and one module per topic in `br\`), materials and images of `mod.ff` |
 | `mod\iwd` | Client script (CSC) |
-| `mod\art` | Sources of the images (SVG), `build_images.py`, which converts them to `.iwi`, and `build_models.py`, which makes the armor and medkit models |
+| `mod\art` | Sources of the images (SVG), `build_images.py`, which converts them to `.iwi`, and `build_models.py`, which makes the armor and medkit models and the material of the zone wall |
 | `server` | Example configuration of a dedicated server |
-| `tools` | Build and test scripts |
+| `tools` | Build and test scripts, and `make_wall.py`, which makes the models of the zone wall on every build |
 
 To add a language, copy `mod\scripts\mp\br\lang\br_text_en.gsc`, translate it and register it in
 `br_lang.gsc`, where the steps are. The rules of the match are in `br_rules.gsc` for private matches and
@@ -218,9 +219,9 @@ with bots and read the logs. SoyRA decided what the mod had to be, played the te
 
 ## License
 
-[MIT](LICENSE). It covers the code, the images and the two models (armor and medkit) of this repository,
+[MIT](LICENSE). It covers the code, the images and the models (armor, medkit and zone wall) of this repository,
 which has no game files: the other models, sounds and weapons are used by name. The built `mod.ff` also
-carries three small shader sets of the game, which OpenAssetTools adds because the images and models need them. The screenshots in `docs\img` show content of the
+carries four small shader sets of the game, which OpenAssetTools adds because the images and models need them. The screenshots in `docs\img` show content of the
 game, which belongs to its owners and is not under this license.
 
 This is a fan project, not affiliated with or endorsed by Activision, Treyarch or Plutonium. Call of Duty

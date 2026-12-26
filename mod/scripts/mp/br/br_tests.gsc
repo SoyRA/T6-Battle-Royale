@@ -12,7 +12,7 @@
 //                         is kicked, and the marks are checked)
 //    br_perktest 1        Specialist: chance in supply drops, pickup and death (2 bots)
 //    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
-//    br_smoketest 1       can the smoke of the zone edge be seen on every floor?
+//    br_walltest 1        does the red wall follow the zone until it closes, and hurt on touch?
 //    br_zonetest 1        do bots always find a place to walk to inside the zone?
 //    br_circletest 1      does the zone always close on ground a player can reach?
 //    br_deploytest 1      how far from the click does a player land?
@@ -61,8 +61,6 @@ br_testsinit()
         level thread br_dumpmap();
     if ( getdvarintdefault( "br_marktest", 0 ) )
         level thread br_marktest();
-    if ( getdvarintdefault( "br_smoketest", 0 ) )
-        level thread br_smoketest();
     if ( getdvarintdefault( "br_zonetest", 0 ) )
         level thread br_zonetest();
     if ( getdvarintdefault( "br_circletest", 0 ) )
@@ -86,6 +84,8 @@ br_testsplaying()
         level thread br_perktest();
     if ( getdvarintdefault( "br_loottest", 0 ) )
         level thread br_loottest();
+    if ( getdvarintdefault( "br_walltest", 0 ) )
+        level thread br_walltest();
     if ( getdvarintdefault( "br_dmgtest", 0 ) )
         level thread br_dmgtest();
     if ( getdvarintdefault( "br_testairdrops", 0 ) > 0 )
@@ -1005,92 +1005,67 @@ br_loottestwall( pos )
     return best;
 }
 
-// Is there smoke in sight, on the same floor, for a player next to the zone edge? Tries
-// random circles of every phase, with the points taken from the sky only ("sky") and
-// with all the floors ("all"). For each: places under a roof with smoke / all of them,
-// the same in the open air, and the most effects used. "over": smoke on roofs nobody can
-// reach with more smoke right below (all the circles together). Ends with "smoketest;done".
-br_smoketest()
+// Follows the wall of a whole match, with nobody dying: how far it is from the edge that
+// hurts ("err", and "off" for the center), "late": times a player was past the wall as it
+// is seen for more than 0.15 s without the red screen, and "fast": hits less than a second
+// after another. Ends with "walltest;done", once the zone is closed and the wall gone.
+br_walltest()
 {
     level endon( "game_ended" );
-    while ( !isdefined( level.br_floors ) )
-        wait 0.5;
-    roofs = [];
-    foreach ( f in level.br_floors )
+    while ( !isdefined( level.br_wall ) )
+        wait 0.05;
+    foreach ( p in level.players )
     {
-        roofs[roofs.size] = br_dumproof( f );
-        if ( roofs.size % 50 == 0 )
-            wait 0.05;
+        p enableinvulnerability();
+        p.br_walltestpast = 0;
+        p.br_walltesthit = 0;
     }
-    foreach ( r in strtok( "100 65 42 25 12 6", " " ) )
+    checks = 0;
+    err = 0;
+    off = 0;
+    touches = 0;
+    late = 0;
+    hits = 0;
+    fast = 0;
+    models = 1;
+    last = level.br_wall;
+    while ( isdefined( level.br_wall ) )
     {
-        radius = level.br_startradius * int( r ) / 100;
-        seen = [];
-        total = [];
-        most = [];
-        over = 0;
-        for ( i = 0; i < 4; i++ )
+        wall = level.br_wall;
+        if ( wall != last )
+            models++;
+        last = wall;
+        // From where the model is, not from the numbers that moved it
+        radius = ( wall.br_index + 1 ) * 180 - ( wall.origin[2] - level.br_wallground - 300 ) / 50;
+        edge = br_walledge();
+        err = max( err, abs( radius - edge["radius"] ) );
+        off = max( off, distance2d( wall.origin, edge["center"] ) );
+        checks++;
+        foreach ( p in level.players )
         {
-            seen[i] = 0;
-            total[i] = 0;
-            most[i] = 0;
-        }
-        for ( c = 0; c < 12; c++ )
-        {
-            center = level.br_center + anglestoforward( ( 0, randomint( 360 ), 0 ) ) * randomfloat( level.br_startradius - radius + 1 );
-            for ( all = 0; all < 2; all++ )
+            if ( p.br_state != "alive" || !isdefined( p.br_walltestpast ) )
+                continue;
+            if ( distance2d( p.origin, wall.origin ) <= radius )
+                p.br_walltestpast = 0;
+            else
             {
-                floors = undefined;
-                if ( all )
-                    floors = level.br_floors;
-                points = br_smokepoints( center, radius, floors );
-                most[all] = max( most[all], points.size );
-                if ( all )
-                    over += br_smokeover( points );
-                wait 0.05;
-                foreach ( i, f in level.br_floors )
-                {
-                    if ( abs( distance2d( f, center ) - radius ) > 60 )
-                        continue;
-                    k = all * 2 + roofs[i];
-                    total[k]++;
-                    seen[k] += br_smokeseen( f, points );
-                }
-                wait 0.05;
+                p.br_walltestpast++;
+                if ( p.br_walltestpast == 1 )
+                    touches++;
+                if ( p.br_walltestpast == 4 && !p.br_outside )
+                    late++;
+            }
+            if ( isdefined( p.br_lastdmgstorm ) && p.br_lastdmgstorm != p.br_walltesthit )
+            {
+                hits++;
+                if ( p.br_lastdmgstorm - p.br_walltesthit < 1000 )
+                    fast++;
+                p.br_walltesthit = p.br_lastdmgstorm;
             }
         }
-        br_log( "smoketest;" + r + ";radius=" + int( radius ) + ";sky;roof=" + seen[1] + "/" + total[1] + ";open=" + seen[0] + "/" + total[0] + ";fx=" + most[0] + ";all;roof=" + seen[3] + "/" + total[3] + ";open=" + seen[2] + "/" + total[2] + ";fx=" + most[1] + ";over=" + over );
+        wait 0.05;
     }
-    br_log( "smoketest;done" );
-}
-
-br_smokeover( points )
-{
-    n = 0;
-    foreach ( p in points )
-    {
-        if ( br_smokenear( level.br_floors, p, 150 ) )
-            continue;
-        foreach ( o in points )
-        {
-            if ( p[2] - o[2] >= 96 && distance2d( p, o ) < 150 )
-            {
-                n++;
-                break;
-            }
-        }
-    }
-    return n;
-}
-
-br_smokeseen( pos, points )
-{
-    foreach ( p in points )
-    {
-        if ( abs( p[2] - pos[2] ) < 96 && distance2d( p, pos ) < 250 && sighttracepassed( pos + ( 0, 0, 60 ), p + ( 0, 0, 40 ), 0, undefined ) )
-            return 1;
-    }
-    return 0;
+    br_log( "walltest;done;radius=" + int( level.br_stormradius ) + ";checks=" + checks + ";models=" + models + ";err=" + err + ";off=" + off + ";touches=" + touches + ";late=" + late + ";hits=" + hits + ";fast=" + fast );
 }
 
 // Where a bot out of the zone would walk to. Draws the circles of 12 matches and, for each

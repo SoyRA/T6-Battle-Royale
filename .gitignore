@@ -3,6 +3,8 @@
 /logs/
 /mod/zone_out/
 /tools/fastdl/
+/mod/raw/model_export/br_zone_wall_*
+/mod/raw/xmodel/br_zone_wall_*
 
 # OpenAssetTools: download it, see README.md
 /tools/oat/

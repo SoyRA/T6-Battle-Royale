@@ -94,6 +94,7 @@ br_initsettings()
     level.br_maxhealth    = 125;
     level.br_maxarmor     = 200;
     level.br_maxsticks    = 3;
+    level.br_wallcount    = 25;    // models of the zone wall (tools/make_wall.py)
 
     // Camo per rarity (calcweaponoptions index): 0 = none, 15 = gold
     level.br_camo = [];
@@ -183,9 +184,10 @@ br_precache()
     precachemodel( "t6_wpn_tablet_world" );    // perk item
     precachemodel( "br_armor_plate" );         // armor and medkit items, from mod.ff
     precachemodel( "br_medkit_case" );
+    for ( i = 0; i < level.br_wallcount; i++ )
+        precachemodel( "br_zone_wall_" + i );  // edge of the zone (br_storm)
 
     level.br_fx = [];
-    level.br_fx["wall"]       = loadfx( "env/smoke/fx_smoke_supply_drop_blue_mp" );  // storm edge
     level.br_fx["impact"]     = loadfx( "explosions/fx_exp_equipment_lg" );  // airdrop landing
 }
 
