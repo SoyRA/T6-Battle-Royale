@@ -12,7 +12,8 @@
 --                 player by client number, for the player being spectated
 --   br_hp_list    "h a m r n ...": health, armor, medkits, rarity of the weapon
 --                 in hand (-1 none) and its attachments, of every player by
---                 client number (0 0 0 -1 0 when dead), sent when any changes
+--                 client number (0 0 0 -1 0 when dead), sent when any changes.
+--                 While alive, only the player's own: the rest come as when dead
 --   br_hp_me      the player's own client number
 --   br_hp_name    the player's own name
 --   br_hp_max     "125 200": max health and max armor

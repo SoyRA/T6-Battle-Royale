@@ -139,7 +139,9 @@ br_minimapcorners()
 // Player panel, medkit and inventory slots (LUI): health, armor, medkits, the
 // rarity of the weapon in hand and its attachments of every player by client
 // number ("h a m r n h a m r n ...", r -1 when the weapon has none), so a
-// spectator sees the player being watched.
+// spectator sees the player being watched. A living player only gets its own
+// numbers and zeros for the rest: client dvars can be read in the console, and
+// the health of the others is an advantage.
 // Polled, so every change (damage, medkit, armor, storm, spawn) gets sent
 // without hooking each one; only sent when it changes.
 br_hploop()
@@ -148,27 +150,40 @@ br_hploop()
     for ( ;; )
     {
         wait 0.1;
-        list = br_hplist();
-        if ( list == level.br_hplast )
-            continue;
-        level.br_hplast = list;
-        if ( level.br_debug && gettime() - level.br_hplog > 5000 )
+        vals = br_hpvalues();
+        list = br_hpjoin( vals, -1 );
+        if ( list != level.br_hplast && level.br_debug && gettime() - level.br_hplog > 5000 )
         {
             level.br_hplog = gettime();
             br_log( "hplist;" + list );
         }
+        level.br_hplast = list;
         foreach ( p in level.players )
         {
-            if ( !p is_bot() )
-                p setclientdvar( "br_hp_list", list );
+            if ( p is_bot() )
+                continue;
+            // Compared per player: dying or spawning changes what it gets, too
+            own = p br_hplistfor( vals, list );
+            if ( isdefined( p.br_hpsent ) && p.br_hpsent == own )
+                continue;
+            p.br_hpsent = own;
+            p setclientdvar( "br_hp_list", own );
         }
     }
 }
 
-br_hplist()
+// What a player gets: only its own numbers while alive, everyone's when not
+br_hplistfor( vals, list )
+{
+    if ( isalive( self ) && self.sessionstate == "playing" )
+        return br_hpjoin( vals, self getentitynumber() );
+    return list;
+}
+
+// "h a m r n" of every player, by client number
+br_hpvalues()
 {
     vals = [];
-    top = -1;
     foreach ( p in level.players )
     {
         n = p getentitynumber();
@@ -194,15 +209,28 @@ br_hplist()
             }
         }
         vals[n] = h + " " + a + " " + m + " " + r + " " + t;
-        if ( n > top )
-            top = n;
+    }
+    return vals;
+}
+
+// The list the HUD reads; only: the client number to include, -1 for all
+br_hpjoin( vals, only )
+{
+    top = only;
+    if ( only < 0 )
+    {
+        foreach ( n, v in vals )
+        {
+            if ( n > top )
+                top = n;
+        }
     }
     s = "";
     for ( i = 0; i <= top; i++ )
     {
         if ( i > 0 )
             s += " ";
-        if ( isdefined( vals[i] ) )
+        if ( isdefined( vals[i] ) && ( only < 0 || i == only ) )
             s += vals[i];
         else
             s += "0 0 0 -1 0";
@@ -352,7 +380,9 @@ br_refreshlanghud()
     on = "1";
     if ( level.br_gameover )
         on = "0";
-    self setclientdvars( "br_hp_me", self getentitynumber(), "br_hp_name", self.name, "br_hp_max", level.br_maxhealth + " " + level.br_maxarmor, "br_hp_list", br_hplist() );
+    vals = br_hpvalues();
+    self.br_hpsent = self br_hplistfor( vals, br_hpjoin( vals, -1 ) );
+    self setclientdvars( "br_hp_me", self getentitynumber(), "br_hp_name", self.name, "br_hp_max", level.br_maxhealth + " " + level.br_maxarmor, "br_hp_list", self.br_hpsent );
     self setclientdvars( "br_hz_on", on, "br_hz_title", self br_pt( "mode_title" ), "br_hz_label", self br_pt( level.br_stormlabelkey ), "br_hz_alive", self br_alivetext(), "br_hz_kills", self br_ptf( "kills", self.br_kills ), "br_hz_kfmt", self br_ptf( "kills", "#" ), "br_hz_klist", br_killlist() );
     self br_sendzonetimer();
     self br_sendzonemap();
