@@ -337,7 +337,13 @@ br_setplacementscores()
 {
     br_refreshplacement();
     foreach ( p in level.players )
-        br_log( "place;" + p.name + ";place=" + p.br_place + ";score=" + p.pointstowin );
+    {
+        // Who joined with the match already going has no place
+        place = "none";
+        if ( isdefined( p.br_place ) )
+            place = p.br_place;
+        br_log( "place;" + p.name + ";place=" + place + ";score=" + p.pointstowin );
+    }
     // Same sort the end screen uses: log its top 3 to check the order
     maps\mp\gametypes\_globallogic::updateplacement();
     top = "";
