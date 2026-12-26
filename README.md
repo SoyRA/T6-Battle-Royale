@@ -49,8 +49,8 @@ and 16 bots.
 | Watch another player when dead | Left and right click |
 
 You have 125 health and up to 200 armor, which absorbs 75% of the damage. You can carry 2 weapons,
-3 medkits, 2 lethal and 2 tactical grenades (only 1 if it is smoke). Each rarity above common adds 3
-damage per hit.
+3 medkits, 2 lethal and 2 tactical grenades (only 1 if it is smoke). Each rarity does more damage than the
+one below, and a legendary gun hits about as hard as in the normal game.
 
 ### Join a server
 

@@ -61,7 +61,7 @@ br_spawnrandomloot( point )
         pos = point;
 
     r = randomint( 100 );
-    if ( r < 40 )
+    if ( r < 32 )
     {
         base = level.br_weaponlist[randomint( level.br_weaponlist.size )];
         rarity = br_rollrarity();
@@ -71,13 +71,13 @@ br_spawnrandomloot( point )
         // Ammo next to the weapon
         br_spawnammoitem( br_sidepos( pos, 28 ), level.br_weapons[base].ammotype, level.br_ammoamount[level.br_weapons[base].ammotype] );
     }
-    else if ( r < 52 )
+    else if ( r < 44 )
     {
         types = getarraykeys( level.br_ammoamount );
         t = types[randomint( types.size )];
         br_spawnammoitem( pos, t, level.br_ammoamount[t] );
     }
-    else if ( r < 64 )
+    else if ( r < 60 )
     {
         values = [];
         values[0] = 15;

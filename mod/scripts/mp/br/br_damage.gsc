@@ -57,11 +57,7 @@ br_onplayerdamage( einflictor, eattacker, idamage, idflags, smeansofdeath, sweap
         return idamage;
 
     // Reduced damage: longer fights
-    idamage = self br_reducedamage( einflictor, idamage, smeansofdeath, sweapon );
-
-    // Rarity bonus: +3 per tier above common
-    if ( isdefined( eattacker ) && isplayer( eattacker ) && smeansofdeath != "MOD_MELEE" && isdefined( eattacker.br_rarity[sweapon] ) )
-        idamage = idamage + self br_raritybonus( eattacker, sweapon );
+    idamage = self br_reducedamage( einflictor, eattacker, idamage, smeansofdeath, sweapon );
 
     // Armor absorbs 75%
     if ( self.br_armor > 0 )
@@ -81,12 +77,16 @@ br_onplayerdamage( einflictor, eattacker, idamage, idflags, smeansofdeath, sweap
             idamage = 1;
     }
 
+    // br_dmgtest 2 (br_tests.gsc): count the shots, and note the kill instead of dying
+    if ( isdefined( self.br_killtest ) )
+        return br_killtestrecord( idamage, shitloc );
+
     return idamage;
 }
 
 // Reduced damage of a hit (tables in br_data::br_initdamage). idamage comes from
 // the game with distance, body part and perks already applied.
-br_reducedamage( einflictor, idamage, smeansofdeath, sweapon )
+br_reducedamage( einflictor, eattacker, idamage, smeansofdeath, sweapon )
 {
     if ( smeansofdeath == "MOD_MELEE" )
         return level.br_meleedamage;
@@ -119,7 +119,7 @@ br_reducedamage( einflictor, idamage, smeansofdeath, sweapon )
     {
         base = br_weaponbase( sweapon );
         if ( isdefined( level.br_dmgfactor[base] ) )
-            return br_dmgint( idamage * level.br_dmgfactor[base] * getdvarfloat( "br_dmgscale" ) );
+            return br_dmgint( idamage * level.br_dmgfactor[base][br_attackerrarity( eattacker, sweapon )] * getdvarfloat( "br_dmgscale" ) );
     }
     return idamage;
 }
@@ -132,21 +132,12 @@ br_dmgint( x )
     return n;
 }
 
-// Rarity bonus of the attacker's weapon. Shotguns: once per shot that hits,
-// not per pellet (8 pellets would add it 8 times).
-br_raritybonus( attacker, sweapon )
+// Rarity of the gun that hit: 0 (common) if it is not known
+br_attackerrarity( attacker, sweapon )
 {
-    bonus = attacker.br_rarity[sweapon] * 3;
-    base = br_weaponbase( sweapon );
-    if ( isdefined( level.br_pellets[base] ) && level.br_pellets[base] > 1 )
-    {
-        // All the pellets of one shot arrive in the same server frame
-        key = self getentitynumber() + ";" + gettime();
-        if ( isdefined( attacker.br_pelletbonus ) && attacker.br_pelletbonus == key )
-            return 0;
-        attacker.br_pelletbonus = key;
-    }
-    return bonus;
+    if ( isdefined( attacker ) && isplayer( attacker ) && isdefined( attacker.br_rarity ) && isdefined( attacker.br_rarity[sweapon] ) )
+        return attacker.br_rarity[sweapon];
+    return 0;
 }
 
 br_onplayerkilled( einflictor, attacker, idamage, smeansofdeath, sweapon, vdir, shitloc, psoffsettime, deathanimduration )

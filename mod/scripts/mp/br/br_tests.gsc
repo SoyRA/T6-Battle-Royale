@@ -19,8 +19,10 @@
 //    br_testairdrops N    N supply drops right after the deploy
 //    br_hazardtest 1      looks for kill volumes at loot and deploy points (2: whole map)
 //    br_dmgtest 1         real damage of every weapon and throwable (needs 2 bots)
+//                         2: shots to kill with every gun, rarity, distance and armor
 //    br_dmgtestpart 1-4   only a part of it, to run them at once on several servers:
 //                         1 and 2 guns, 3 melee and dropped grenades, 4 used throwables
+//                         (br_dmgtest 2: parts 1 to 8, an eighth of the guns each)
 //    br_dumpmap 1         map data for tools/draw_map.py
 //    br_bottrace 1        what drives each bot, twice a second
 //    br_itemiconsbots 1   bots get the item markers too
@@ -1610,6 +1612,11 @@ br_dmgtest()
     wait 1;
 
     part = getdvarintdefault( "br_dmgtestpart", 0 );    // 0: everything
+    if ( getdvarint( "br_dmgtest" ) == 2 )
+    {
+        br_killtest( a, b, spot, dir, maxm, part );
+        return;
+    }
 
     // --- Guns: torso at every distance, every body part at 5 and 40 m ---
     dists = strtok( "1 3 5 8 10 13 15 18 20 23 25 28 30 35 40 45 50 60 75 90 105", " " );
@@ -1642,9 +1649,6 @@ br_dmgtest()
             guns = mine;
     }
     br_log( "dmgtest;guns;" + guns.size );
-    // Legendary everything: the log shows the rarity bonus of each hit
-    foreach ( w in guns )
-        a.br_rarity[w] = 4;
     foreach ( w in guns )
     {
         foreach ( d in dists )
@@ -1738,6 +1742,82 @@ br_dmgtest()
     br_log( "endgame;dmgtest" );
 }
 
+// br_dmgtest 2: bot A shoots bot B until it dies, with every gun and rarity, at 5, 10, 20
+// and 40 m to the torso and at 10 m to the head, without armor and with all of it. Every
+// hit goes through the whole br_onplayerdamage and takes real health; only the last one
+// is held back, so that the match goes on. At the end, one real death.
+// "killtest;gun;rarity;metres;tag;armor;shots;armor left;hits of each shot;body part"
+br_killtest( a, b, spot, dir, maxm, part )
+{
+    b.br_dmgtest = undefined;
+    count = 0;
+    foreach ( i, w in level.br_weaponlist )
+    {
+        if ( part && i % 8 != part - 1 )
+            continue;
+        rarities = 5;
+        if ( level.br_weapons[w].tier == 0 )
+            rarities = 1;
+        for ( r = 0; r < rarities; r++ )
+        {
+            a.br_rarity[w] = r;
+            foreach ( s in strtok( "5:j_spine4:0 10:j_spine4:0 20:j_spine4:0 40:j_spine4:0 10:j_head:3", " " ) )
+            {
+                p = strtok( s, ":" );
+                if ( int( p[0] ) > maxm )
+                    continue;
+                br_killtestrun( a, b, spot, dir, w, r, int( p[0] ), p[1] + ":" + p[2], 0 );
+                br_killtestrun( a, b, spot, dir, w, r, int( p[0] ), p[1] + ":" + p[2], level.br_maxarmor );
+                count = count + 2;
+            }
+        }
+        a.br_rarity[w] = undefined;
+    }
+    // A real death, with a legendary Ballista and no armor: one shot
+    b.br_armor = 0;
+    b.health = b.maxhealth;
+    a.br_rarity["ballista_mp"] = 4;
+    br_dmgtestfire( a, b, "ballista_mp", "j_spine4", 10, dir );
+    wait 0.2;
+    br_log( "killtest;real;dead=" + ( !isalive( b ) ) );
+    br_log( "killtest;done;" + count );
+}
+
+br_killtestrun( a, b, spot, dir, w, r, d, tag, armor )
+{
+    b setorigin( spot );
+    b.health = b.maxhealth;
+    b.br_armor = armor;
+    b.br_killtest = 0;       // 1 once a hit kills
+    b.br_killtestloc = "none";
+    wait 0.05;
+    hits = "";
+    shots = 0;
+    // Out of range (shotguns): three shots without a hit are enough
+    while ( !b.br_killtest && shots < 60 && ( shots < 3 || hits != "0,0,0," ) )
+    {
+        shots++;
+        b.br_killtesthits = 0;
+        br_dmgtestfire( a, b, w, tag, d, dir, d, 0.05 );
+        hits = hits + b.br_killtesthits + ",";
+    }
+    br_log( "killtest;" + w + ";" + r + ";" + d + ";" + tag + ";" + armor + ";" + shots + ";" + b.br_armor + ";" + hits + ";" + b.br_killtestloc );
+    b.br_killtest = undefined;
+}
+
+// From br_onplayerdamage, with what this hit takes off after the armor
+br_killtestrecord( idamage, shitloc )
+{
+    if ( self.br_killtest )
+        return 0;            // pellets of the shot that already killed
+    self.br_killtesthits++;
+    self.br_killtestloc = shitloc;
+    if ( idamage < self.health )
+        return idamage;
+    self.br_killtest = 1;
+    return 0;
+}
+
 br_dmgtestallowed( base, att )
 {
     if ( !isdefined( level.br_allowedatt[base] ) )
@@ -1756,7 +1836,7 @@ br_dmgtestclear( start, delta )
     return tr["fraction"] == 1;
 }
 
-br_dmgtestfire( a, b, w, tag, d, dir, ad )
+br_dmgtestfire( a, b, w, tag, d, dir, ad, pause )
 {
     parts = strtok( tag, ":" );
     target = b gettagorigin( parts[0] );
@@ -1777,7 +1857,9 @@ br_dmgtestfire( a, b, w, tag, d, dir, ad )
     eye = a geteye();
     a setorigin( target + dir * ( ad / 0.0254 ) + side - ( 0, 0, eye[2] - a.origin[2] ) );
     magicbullet( w, start, target, a );
-    wait 0.1;
+    if ( !isdefined( pause ) )
+        pause = 0.1;
+    wait pause;
 }
 
 br_dmgtestmelee( a, b, dir, w )
@@ -1867,12 +1949,17 @@ br_dmgtestrecord( einflictor, eattacker, idamage, smeansofdeath, sweapon, shitlo
     att = "?";
     if ( isdefined( eattacker ) && isdefined( eattacker.origin ) )
         att = int( distance( eattacker.origin, self.origin ) * 2.54 ) / 100.0;
-    // What the reduction and the rarity bonus make of this hit
-    red = self br_reducedamage( einflictor, idamage, smeansofdeath, sweapon );
-    rar = 0;
-    if ( isdefined( eattacker ) && isplayer( eattacker ) && smeansofdeath != "MOD_MELEE" && isdefined( eattacker.br_rarity[sweapon] ) )
-        rar = self br_raritybonus( eattacker, sweapon );
-    br_log( "dmgtest;hit;" + shot + ";att=" + att + ";w=" + sweapon + ";mod=" + smeansofdeath + ";loc=" + shitloc + ";dmg=" + idamage + ";infl=" + dist + ";who=" + who + ";hp=" + self.health + ";red=" + red + ";rar=" + rar );
+    // What the reduction makes of this hit, with a common gun and with a legendary one
+    red = self br_reducedamage( einflictor, undefined, idamage, smeansofdeath, sweapon );
+    leg = red;
+    if ( isdefined( eattacker ) && isplayer( eattacker ) )
+    {
+        old = eattacker.br_rarity[sweapon];
+        eattacker.br_rarity[sweapon] = 4;
+        leg = self br_reducedamage( einflictor, eattacker, idamage, smeansofdeath, sweapon );
+        eattacker.br_rarity[sweapon] = old;
+    }
+    br_log( "dmgtest;hit;" + shot + ";att=" + att + ";w=" + sweapon + ";mod=" + smeansofdeath + ";loc=" + shitloc + ";dmg=" + idamage + ";infl=" + dist + ";who=" + who + ";hp=" + self.health + ";red=" + red + ";leg=" + leg );
     if ( isdefined( self.br_dmgtestapply ) && idamage < self.health )
         return idamage;
     return 0;

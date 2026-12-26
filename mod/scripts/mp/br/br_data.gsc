@@ -200,16 +200,24 @@ br_initperktable()
 // =====================================================================
 //  REDUCED DAMAGE
 //  Guns: the game's damage (distance and body part already applied) times a
-//  factor per class, so every gun keeps its own character. To measure the real
-//  damage of every weapon after changing a value: br_dmgtest (br_tests.gsc).
+//  factor per rarity, so every gun keeps its own character. 1.25 takes as many shots
+//  as the normal game (125 health here, 100 there). To check every gun after changing
+//  a value: br_dmgtest (br_tests.gsc).
 // =====================================================================
-br_setdmgfactor( list, factor, pellets )
+// factors: one per rarity, from common to legendary, or a single one for all of them
+br_setdmgfactor( list, factors )
 {
-    foreach ( base in strtok( list, " " ) )
+    toks = strtok( factors, " " );
+    values = [];
+    for ( i = 0; i < 5; i++ )
     {
-        level.br_dmgfactor[base] = factor;
-        level.br_pellets[base] = pellets;
+        if ( i < toks.size )
+            values[i] = float( toks[i] );
+        else
+            values[i] = values[i - 1];
     }
+    foreach ( base in strtok( list, " " ) )
+        level.br_dmgfactor[base] = values;
 }
 
 br_addexplosive( weapon, center, edge )
@@ -223,14 +231,22 @@ br_addexplosive( weapon, center, edge )
 br_initdamage()
 {
     level.br_dmgfactor = [];
-    level.br_pellets = [];
-    br_setdmgfactor( "fiveseven_mp fnp45_mp beretta93r_mp kard_mp", 0.45, 1 );
-    br_setdmgfactor( "mp7_mp pdw57_mp vector_mp insas_mp qcw05_mp evoskorpion_mp peacekeeper_mp", 0.5, 1 );
-    br_setdmgfactor( "tar21_mp type95_mp sig556_mp sa58_mp hk416_mp scar_mp saritch_mp xm8_mp an94_mp", 0.45, 1 );
-    br_setdmgfactor( "mk48_mp qbb95_mp lsat_mp hamr_mp", 0.4, 1 );
-    br_setdmgfactor( "judge_mp 870mcs_mp saiga12_mp srm1216_mp", 0.3, 8 );
-    br_setdmgfactor( "ksg_mp", 0.3, 1 );
-    br_setdmgfactor( "svu_mp dsr50_mp ballista_mp as50_mp", 0.6, 1 );
+    // Pistols, the Executioner included, are always common
+    br_setdmgfactor( "fiveseven_mp fnp45_mp beretta93r_mp kard_mp", "0.45" );
+    br_setdmgfactor( "judge_mp", "0.35" );
+    br_setdmgfactor( "mp7_mp pdw57_mp vector_mp insas_mp peacekeeper_mp hk416_mp", "0.5 0.58 0.66 0.75 1" );
+    br_setdmgfactor( "tar21_mp type95_mp sig556_mp sa58_mp scar_mp saritch_mp an94_mp", "0.45 0.54 0.63 0.72 1" );
+    br_setdmgfactor( "mk48_mp qbb95_mp lsat_mp", "0.4 0.48 0.56 0.66 1" );
+    br_setdmgfactor( "hamr_mp", "0.45 0.52 0.6 0.68 1" );
+    // The ones that fire the fastest get less from legendary
+    br_setdmgfactor( "qcw05_mp evoskorpion_mp", "0.5 0.58 0.66 0.75 0.9" );
+    br_setdmgfactor( "xm8_mp", "0.45 0.54 0.63 0.72 0.9" );
+    // Shotguns: per pellet, and each one is rounded, so close values can give the same damage
+    br_setdmgfactor( "saiga12_mp srm1216_mp", "0.35 0.45 0.5 0.6 0.8" );
+    br_setdmgfactor( "870mcs_mp ksg_mp", "0.3 0.34 0.38 0.43 0.65" );
+    br_setdmgfactor( "svu_mp dsr50_mp ballista_mp", "0.6 0.66 0.73 0.8 1.25" );
+    // As much damage as the bolt-action ones, but it fires twice as fast
+    br_setdmgfactor( "as50_mp", "0.35 0.4 0.46 0.52 1" );
 
     // Explosives: the game's centre..edge range is mapped onto these, linearly
     level.br_explosivecenter = 110;
