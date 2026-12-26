@@ -38,15 +38,17 @@ and 16 bots.
 
 ### Controls
 
-| Action | Key |
-|---|---|
-| Choose the landing point | Click on the map |
-| Pick up an item | Use key |
-| Open a supply drop | Hold the use key |
-| Use a medkit (+40 health) | Use scorestreak key |
-| Open or close the inventory (attachments of the weapon in hand) | Previous scorestreak key |
-| Next attachment / drop it, with the inventory open | Next scorestreak key / use key |
-| Watch another player when dead | Left and right click |
+| Action | Keyboard and mouse | Xbox gamepad |
+|---|---|---|
+| Choose the landing point | Click on the map | Right trigger (aim with the stick) |
+| Pick up an item | Use key | X |
+| Open a supply drop | Hold the use key | Hold X |
+| Use a medkit (+40 health) | Use scorestreak key | D-pad right |
+| Open or close the inventory (attachments of the weapon in hand) | Previous scorestreak key | D-pad down |
+| Next attachment / drop it, with the inventory open | Next scorestreak key / use key | D-pad up / X |
+| Watch another player when dead | Left and right click | LB and RB |
+
+The gamepad buttons are the ones of the default layout. The HUD shows the buttons of the last device used.
 
 You have 125 health and up to 200 armor, which absorbs 75% of the damage. You can carry 2 weapons,
 3 medkits, 2 lethal and 2 tactical grenades (only 1 if it is smoke). Each rarity does more damage than the

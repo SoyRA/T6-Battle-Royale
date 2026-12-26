@@ -19,18 +19,20 @@ BRHud.NewPlayerPanel = function (Controller)
 
 	Panel.name = BRHud.Text(Panel, 22, -22, 0, 13, LUI.Alignment.Center)
 
-	-- Spectating: switch player buttons (left and right click) pinned to the
+	-- Spectating: switch player buttons (left and right click, or the bumpers of a
+	-- gamepad; BRHud.UpdateSwitchButtons picks the drawings), pinned to the
 	-- panel's edges, so a long name never moves or covers them. The game's own
 	-- drawings, by the names its key prompts use: the ones of the menus
 	-- (^BBUTTON_MOUSE_LEFT^) do not draw in the HUD.
-	-- Always the mouse: the game switches with those two buttons whatever they are
+	-- Fixed buttons, not key bindings: the game switches with those whatever they are
 	-- bound to, not with the keys that fire and aim.
 	Panel.switch = LUI.UIElement.new()
 	Panel.switch:setLeftRight(true, true, 0, 0)
 	Panel.switch:setTopBottom(true, false, 0, 13)
 	Panel:addElement(Panel.switch)
-	BRHud.Text(Panel.switch, 2, -2, 0, 13):setText("^BmouseButtonLeft^")
-	BRHud.Text(Panel.switch, 2, -2, 0, 13, LUI.Alignment.Right):setText("^BmouseButtonRight^")
+	Panel.switchLeft = BRHud.Text(Panel.switch, 2, -2, 0, 13)
+	Panel.switchRight = BRHud.Text(Panel.switch, 2, -2, 0, 13, LUI.Alignment.Right)
+	Panel.gamepad = nil
 	Panel.switch:setAlpha(0)
 
 	BRHud.Rect(Panel, 0, 0, 15, BRHud.PanelHeight, 0, 0, 0, 0.6)
@@ -78,6 +80,20 @@ BRHud.NewPlayerPanel = function (Controller)
 	return Panel
 end
 
+-- The drawings follow the last device used, like the key prompts of the game
+BRHud.UpdateSwitchButtons = function (Panel)
+	local Ok, Gamepad = pcall(function ()
+		return Engine.LastInput_Gamepad()
+	end)
+	Gamepad = Ok and Gamepad and true or false
+	if Gamepad == Panel.gamepad then
+		return
+	end
+	Panel.gamepad = Gamepad
+	Panel.switchLeft:setText(Gamepad and "^BXENONButtonshoulderL^" or "^BmouseButtonLeft^")
+	Panel.switchRight:setText(Gamepad and "^BXENONButtonshoulderR^" or "^BmouseButtonRight^")
+end
+
 BRHud.TickPlayerPanel = function (Panel, Event)
 	if BRHud.Dvar("br_hz_on") ~= "1" then
 		Panel:setAlpha(0)
@@ -92,6 +108,7 @@ BRHud.TickPlayerPanel = function (Panel, Event)
 		BRHud.SetVisible(Panel.switch, Panel.spectating)
 	end
 	if Watched ~= nil then
+		BRHud.UpdateSwitchButtons(Panel)
 		Name = BRHud.WatchedName(Panel.controller)
 		Health, Armor = BRHud.ClientHealth(Watched)
 	else
