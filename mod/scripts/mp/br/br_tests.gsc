@@ -13,6 +13,7 @@
 //    br_perktest 1        Specialist: chance in supply drops, pickup and death (2 bots)
 //    br_loottest 1        can every item be picked up, on the map and dropped next to walls?
 //    br_walltest 1        does the red wall follow the zone until it closes, and hurt on touch?
+//    br_bloodtest 1       is the blood on the screen the one of each health? (bots get it too)
 //    br_zonetest 1        do bots always find a place to walk to inside the zone?
 //    br_circletest 1      does the zone always close on ground a player can reach?
 //    br_deploytest 1      how far from the click does a player land?
@@ -86,6 +87,8 @@ br_testsplaying()
         level thread br_loottest();
     if ( getdvarintdefault( "br_walltest", 0 ) )
         level thread br_walltest();
+    if ( getdvarintdefault( "br_bloodtest", 0 ) )
+        level thread br_bloodtest();
     if ( getdvarintdefault( "br_dmgtest", 0 ) )
         level thread br_dmgtest();
     if ( getdvarintdefault( "br_testairdrops", 0 ) > 0 )
@@ -1066,6 +1069,29 @@ br_walltest()
         wait 0.05;
     }
     br_log( "walltest;done;radius=" + int( level.br_stormradius ) + ";checks=" + checks + ";models=" + models + ";err=" + err + ";off=" + off + ";touches=" + touches + ";late=" + late + ";hits=" + hits + ";fast=" + fast );
+}
+
+// Takes a bot through several healths, up and down. Ends with "bloodtest;done;bad=".
+br_bloodtest()
+{
+    level endon( "game_ended" );
+    bot = level.br_alive[0];
+    bot endon( "disconnect" );
+    foreach ( p in level.players )
+        p enableinvulnerability();
+    bad = 0;
+    healths = strtok( "125 76 75 38 37 1 41 81 30 110 125", " " );
+    bloods = strtok( "0 0 0.25 0.25 0.9 0.9 0.25 0 0.9 0 0", " " );
+    foreach ( i, h in healths )
+    {
+        bot.health = int( h );
+        wait 0.3;
+        if ( bot.br_blood != float( bloods[i] ) )
+            bad++;
+        br_log( "bloodtest;health=" + bot.health + ";blood=" + bot.br_blood + ";want=" + bloods[i] );
+    }
+    wait 1.5;
+    br_log( "bloodtest;done;bad=" + bad );
 }
 
 // Where a bot out of the zone would walk to. Draws the circles of 12 matches and, for each

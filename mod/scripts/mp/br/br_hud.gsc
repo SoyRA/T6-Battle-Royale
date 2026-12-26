@@ -495,6 +495,55 @@ br_createplayerhud()
     // test the loop without players
     if ( !self is_bot() || getdvarint( "br_itemiconsbots" ) )
         self thread br_itemiconloop();
+    // The same for the blood; br_bloodtest 1 gives it to them
+    if ( !self is_bot() || getdvarint( "br_bloodtest" ) )
+        self thread br_bloodloop();
+}
+
+// =====================================================================
+//  BLOOD ON THE SCREEN
+// =====================================================================
+// Opacity by the health, like the bar of the HUD (br_player.lua): a lot while the bar is
+// red, a little up to twice that health, nothing above
+br_bloodlevel( health )
+{
+    part = health / level.br_maxhealth;
+    if ( part <= 0.3 )
+        return 0.9;
+    if ( part <= 0.6 )
+        return 0.25;
+    return 0;
+}
+
+// The game's own rules need health that comes back: the blood starts under 66% and stays
+// until 90%. With pulseStart 1 and pulseStop 0 the client only fades it to
+// phaseEnd_toAlpha. With pulseStart 0 it leaves it as it is, so that goes a second later:
+// these dvars last until the game is closed, and a player who left hurt would otherwise
+// carry the blood to the next server.
+br_bloodloop()
+{
+    self endon( "disconnect" );
+    self.br_blood = -1;
+    resttime = 0;
+    for ( ;; )
+    {
+        want = 0;
+        // Nothing while dead or watching others, nor once the match is over
+        if ( isalive( self ) && self.sessionstate == "playing" && !level.br_gameover )
+            want = br_bloodlevel( self.health );
+        if ( want != self.br_blood )
+        {
+            self.br_blood = want;
+            resttime = gettime() + 1000;
+            self setclientdvars( "hud_healthOverlay_pulseStart", 1, "hud_healthOverlay_pulseStop", 0, "hud_healthOverlay_phaseEnd_pulseDuration", 400, "hud_healthOverlay_phaseEnd_toAlpha", want );
+        }
+        else if ( resttime > 0 && gettime() >= resttime )
+        {
+            resttime = 0;
+            self setclientdvars( "hud_healthOverlay_pulseStart", 0, "hud_healthOverlay_pulseStop", 0.9, "hud_healthOverlay_phaseEnd_pulseDuration", 700, "hud_healthOverlay_phaseEnd_toAlpha", 0 );
+        }
+        wait 0.1;
+    }
 }
 
 // The text key is kept so it can be rewritten if the language changes
