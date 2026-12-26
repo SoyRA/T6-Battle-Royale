@@ -10,6 +10,8 @@
 # on port 8000 and writes sv_wwwBaseURL to storage\t6\br_fastdl.cfg.
 # The mod is loaded with "+set fs_game mods/mp_br". Never "loadmod" in the rotation: it
 # reloads the mod at every map change and drops all the clients.
+# With br_debug 1 (in -Extra or in the cfg) the game also writes the script errors it
+# normally hides to console.log; stopping the server counts them.
 # For an internet server use server\br_dedicated.cfg as a guide instead (see README.md).
 param(
     [string]$Map = '',                 # empty = the rotation of the cfg
@@ -25,6 +27,7 @@ param(
 $console = Join-Path $BrPluto 'console.log'
 $gamelog = Join-Path $BrModDir 'games_mp.log'
 $webPidFile = Join-Path $env:TEMP 'br_t6_fastdl.pid'
+$devFlag = Join-Path $env:TEMP 'br_t6_dev.flag'     # the running server was started with $BrDevArgs
 
 function Stop-Web {
     if (Test-Path $webPidFile) {
@@ -46,6 +49,10 @@ if (Test-Path $gamelog) {
     $copy = Join-Path $BrLogDir ('serve_' + (Get-Date -Format 'yyyy-MM-dd_HHmmss') + '.log')
     Copy-Item $gamelog $copy -Force
     Write-Host "Match log kept: $copy"
+}
+if (Test-Path $devFlag) {
+    Show-BrScriptErrors $console
+    Remove-Item $devFlag -Force
 }
 Remove-BrLooseScripts
 if ($Stop) {
@@ -87,9 +94,14 @@ Write-Host "Download server: http://${ip}:8000/ (PID $($webProc.Id))"
 
 Remove-Item $gamelog -Force -ErrorAction SilentlyContinue
 $rot = if ($Map) { "+set sv_maprotation `"execgts br.cfg map $Map`" " } else { '' }
-$argLine = "t6mp `"$game`" -dedicated -lan +set net_port $Port +set fs_game mods/mp_br +exec br_fastdl.cfg +exec $Cfg $rot$Extra +map_rotate"
+# -Extra goes after the cfg, so the last br_debug found is the one that counts
+$cfgText = (Get-Content (Join-Path $BrT6 $Cfg)) -replace '//.*' -join "`n"
+$debug = [regex]::Matches("$cfgText`n$Extra", '(?im)\bsets?\s+br_debug\s+"?(\d+)') | Select-Object -Last 1
+$dev = if ($debug -and [int]$debug.Groups[1].Value) { "$BrDevArgs " } else { '' }
+$argLine = "t6mp `"$game`" -dedicated -lan +set net_port $Port +set fs_game mods/mp_br +exec br_fastdl.cfg +exec $Cfg $rot$dev$Extra +map_rotate"
 Write-Host "Starting: $argLine"
 try { $p = Start-BrServer $argLine } catch { Write-Host $_; Stop-Web; exit 1 }
+if ($dev) { New-Item -ItemType File -Force $devFlag | Out-Null }
 
 $deadline = (Get-Date).AddSeconds($TimeoutSec)
 while ((Get-Date) -lt $deadline) {

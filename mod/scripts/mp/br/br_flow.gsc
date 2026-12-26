@@ -145,6 +145,7 @@ br_onplayerconnect()
         player thread br_onplayerspawned();
         player thread br_onplayerdisconnect();
         player thread br_detectlang();
+        player thread br_clientdev();
         player br_createlanghud();
     }
 }

@@ -5,7 +5,8 @@
 #   .\tools\compile_test.ps1                          -> do the scripts load?
 #   .\tools\compile_test.ps1 -RunSec 300 -ExtraArgs '+set br_testbots 6 +set br_lobbytime 5'
 #                                                     -> play up to 300 s, or one whole match
-# br_debug is 1, so the test dvars at the top of br_tests.gsc work.
+# br_debug is 1, so the test dvars at the top of br_tests.gsc work, and the script errors
+# that the game normally hides are shown (developer 1).
 param(
     [string[]]$Files = @('mod\scripts\mp'),   # .gsc files, or folders copied with their tree
     [string]$Map = 'mp_raid',
@@ -36,7 +37,7 @@ Remove-Item $gamelog -Force -ErrorAction SilentlyContinue
 
 $status = 'TIMEOUT'
 try {
-    $p = Start-BrServer "t6mp `"$game`" -dedicated -lan +set g_gametype dm +set br_debug 1 +set g_log games_mp.log +set g_logsync 2 $ExtraArgs +map $Map"
+    $p = Start-BrServer "t6mp `"$game`" -dedicated -lan +set g_gametype dm +set br_debug 1 $BrDevArgs +set g_log games_mp.log +set g_logsync 2 $ExtraArgs +map $Map"
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
         Start-Sleep -Seconds 2

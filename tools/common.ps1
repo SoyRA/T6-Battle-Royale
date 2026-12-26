@@ -49,6 +49,22 @@ function Start-BrServer([string]$argLine) {
     return $p
 }
 
+# Goes with br_debug 1. The game hides script errors unless "developer" is on, and it has
+# to be on the command line: set from a script, it only works from the next map on.
+# Not 2: the server then opens a window and freezes at the first error.
+# developer_script runs the /# #/ blocks of the game's scripts.
+$BrDevArgs = '+set developer 1 +set developer_script 1'
+
+# Prints the script errors in console.log, grouped, and returns nothing
+function Show-BrScriptErrors([string]$path) {
+    $c = @(Get-Content $path -ErrorAction SilentlyContinue)
+    $errors = @(for ($i = 0; $i -lt $c.Count; $i++) {
+        if ($c[$i] -match 'script runtime error') { ($c[($i + 1)..($i + 3)] | ForEach-Object { "$_".Trim() }) -join ' | ' }
+    })
+    Write-Host "Script errors: $($errors.Count)"
+    $errors | Group-Object | Sort-Object Count -Descending | Select-Object -First 15 | ForEach-Object { Write-Host "  $($_.Count)x $($_.Name)" }
+}
+
 # Loose copies of the mod's scripts in storage\t6\scripts\mp (compile_test.ps1
 # puts them there) would run a second time next to the ones in mods\mp_br.
 function Remove-BrLooseScripts {

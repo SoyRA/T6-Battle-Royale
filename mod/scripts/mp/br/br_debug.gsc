@@ -1,5 +1,5 @@
 // =====================================================================
-//  Battle Royale T6 - Debug: chat commands (br_debug 1)
+//  Battle Royale T6 - Debug: chat commands and developer dvars (br_debug 1)
 //  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
 // =====================================================================
 #include common_scripts\utility;
@@ -20,6 +20,24 @@
 #include scripts\mp\br\br_lang;
 #include scripts\mp\br\br_rules;
 #include scripts\mp\br\br_tests;
+
+// With br_debug 1, turns on the developer dvars in the player's game, for the errors of
+// the client side. With lui_developer an error in the HUD only disconnects the player;
+// without it the game closes. Both ways the console says the file and the line.
+// They are not saved: they last until the game closes.
+// The server's own have to be on its command line (tools\common.ps1).
+br_clientdev()
+{
+    self endon( "disconnect" );
+    if ( !level.br_debug || self is_bot() )
+        return;
+    // Client dvars sent during the connection can be lost: send them twice
+    for ( i = 0; i < 2; i++ )
+    {
+        wait 2;
+        self setclientdvars( "developer", "1", "developer_script", "1", "lui_developer", "1" );
+    }
+}
 
 // =====================================================================
 //  CHAT COMMANDS (only with br_debug 1; uses Plutonium's "say" notify)
