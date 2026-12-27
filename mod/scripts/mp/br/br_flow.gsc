@@ -194,7 +194,6 @@ br_onplayerspawned()
         {
             // Joined late: spectator
             self.br_state = "dead";
-            self br_setspectatetext( "late_spectating" );
         }
     }
 }

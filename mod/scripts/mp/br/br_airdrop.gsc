@@ -118,8 +118,7 @@ br_opencrate( crate )
     if ( isdefined( crate.br_opening ) )
         return;
     crate.br_opening = 1;
-    bar = self createprimaryprogressbar();
-    bar updatebar( 0, 1 / 3 );
+    self br_sendopening( 3000 );
     self disableweapons();
     ok = 1;
     for ( t = 0; t < 30; t++ )
@@ -131,7 +130,7 @@ br_opencrate( crate )
             break;
         }
     }
-    bar destroyelem();
+    self br_sendopening( 0 );
     self enableweapons();
     if ( !isdefined( crate ) )
         return;

@@ -13,9 +13,25 @@ BRHud.BagWidth = 196
 BRHud.BagRow = 18
 BRHud.BagRows = 3
 BRHud.HintTop = 76
-BRHud.OutsideTop = 17
+-- The first line is as tall as the game's own "Press F to pick up" (menu cursorhints,
+-- text scale 0.315): 0.315 x 48 = 15.1 units of a 480 screen = 22.7 of ours
+BRHud.HintLine = 22.7
+BRHud.HintName = 24
+BRHud.HintSub = 15
+BRHud.HintWidth = 260
+-- That prompt starts 70 units of a 480 screen under the center (105 of ours). With one of the
+-- game's within reach, ours goes below it and both can be read.
+BRHud.HintLowTop = 150
+BRHud.HintGap = 3
+BRHud.OpenWidth = 180
+BRHud.OpenHeight = 12
+BRHud.NoticeHeight = 20
+-- Level with the minimap
+BRHud.OutsideTop = BRHud.MapTop
 BRHud.NoticeTime = 2500
 
+-- Supply crate being opened (br_open)
+BRHud.Open = { key = "", left = 0, total = 0 }
 BRHud.Heal = { key = "", left = 0, total = 0, amount = 0 }
 
 -- Same colors as br_raritycolor (br_hud.gsc)
@@ -227,7 +243,8 @@ BRHud.NewInventory = function (Controller)
 	Inv:setTopBottom(true, true, 0, 0)
 	Inv.controller = Controller
 
-	-- Medkit slot and, to its left, the rarity of the weapon in hand
+	-- Medkit slot and, to its left, the rarity of the weapon in hand, centered on
+	-- the slot's key badge
 	Inv.right = LUI.UIElement.new()
 	Inv.right:setLeftRight(true, true, 0, 0)
 	Inv.right:setTopBottom(true, true, 0, 0)
@@ -236,9 +253,9 @@ BRHud.NewInventory = function (Controller)
 	Inv.bagSlot = BRHud.NewSlot(Inv.right, "br_hud_bag", BRHud.BagBottom)
 	Inv.bag = BRHud.NewBag(Inv.right)
 	Inv.rarity = LUI.UIElement.new()
-	local RarRight = BRHud.SlotRight + BRHud.SlotSize + 8
+	local RarRight = BRHud.SlotRight + BRHud.SlotSize + 14
 	Inv.rarity:setLeftRight(false, true, -RarRight - 200, -RarRight)
-	Inv.rarity:setTopBottom(false, true, -BRHud.SlotBottom - 14, -BRHud.SlotBottom - 2)
+	Inv.rarity:setTopBottom(false, true, -BRHud.SlotBottom - 8, -BRHud.SlotBottom + 4)
 	Inv.rarityText = BRHud.Text(Inv.rarity, 0, -6, 0, 12, LUI.Alignment.Right)
 	Inv.rarityStrip = BRHud.Rect(Inv.rarity, 0, 0, 0, 12, 1, 1, 1, 1)
 	Inv.rarityStrip:setLeftRight(false, true, -3, 0)
@@ -246,22 +263,30 @@ BRHud.NewInventory = function (Controller)
 
 	-- Pickup prompt under the crosshair
 	Inv.hint = LUI.UIElement.new()
-	Inv.hint:setLeftRight(false, false, -130, 130)
-	Inv.hint:setTopBottom(false, false, BRHud.HintTop, BRHud.HintTop + 44)
-	Inv.hintBg = BRHud.Rect(Inv.hint, 0, 0, 0, 44, 0, 0, 0, 0.6)
-	Inv.hintEdge = BRHud.Rect(Inv.hint, 0, nil, 0, 44, 1, 1, 1, 1)
+	Inv.hintBg = BRHud.Rect(Inv.hint, 0, 0, 0, 0, 0, 0, 0, 0.6)
+	Inv.hintEdge = BRHud.Rect(Inv.hint, 0, nil, 0, 0, 1, 1, 1, 1)
 	Inv.hintEdge:setLeftRight(true, false, 0, 3)
-	Inv.hintBefore = BRHud.Text(Inv.hint, 0, nil, 4, 11)
-	Inv.hintKeyBox = LUI.UIElement.new()
-	Inv.hintKeyBox:setTopBottom(true, false, 3, 16)
-	Inv.hint:addElement(Inv.hintKeyBox)
-	Inv.hintKeyLines = BRHud.Outline(Inv.hintKeyBox, 0, 0, 14, 13, 0.95, 0.76, 0.19, 1)
-	Inv.hintKey = BRHud.NewKeyText(Inv.hintKeyBox, 1, 11)
-	Inv.hintAfter = BRHud.Text(Inv.hint, 0, nil, 4, 11)
-	Inv.hintName = BRHud.Text(Inv.hint, 3, 0, 17, 15, LUI.Alignment.Center)
-	Inv.hintSub = BRHud.Text(Inv.hint, 3, 0, 32, 10, LUI.Alignment.Center)
+	local Top = 5
+	Inv.hintBefore = BRHud.Text(Inv.hint, 0, nil, Top, BRHud.HintLine)
+	Inv.hintKeyBox = BRHud.NewKeyBox(Inv.hint, Top - 2, BRHud.HintLine)
+	Inv.hintAfter = BRHud.Text(Inv.hint, 0, nil, Top, BRHud.HintLine)
+	Top = Top + BRHud.HintLine + 3
+	Inv.hintName = BRHud.Text(Inv.hint, 3, 0, Top, BRHud.HintName, LUI.Alignment.Center)
+	Top = Top + BRHud.HintName
+	Inv.hintSub = BRHud.Text(Inv.hint, 3, 0, Top, BRHud.HintSub, LUI.Alignment.Center)
+	Inv.hintShort = Top + 3
+	Inv.hintTall = Top + BRHud.HintSub + 3
 	Inv.hintSub:setAlpha(0.85)
 	Inv:addElement(Inv.hint)
+
+	-- Opening a crate: a bar on top of the prompt
+	Inv.open = LUI.UIElement.new()
+	Inv.open:setLeftRight(false, false, -BRHud.OpenWidth / 2, BRHud.OpenWidth / 2)
+	BRHud.Rect(Inv.open, 0, 0, 0, BRHud.OpenHeight, 0, 0, 0, 0.6)
+	Inv.openBar = BRHud.Rect(Inv.open, 2, nil, 2, BRHud.OpenHeight - 2, 1, 1, 1, 1)
+	Inv:addElement(Inv.open)
+	BRHud.Open.key = BRHud.Dvar("br_open")
+	BRHud.Open.left = 0
 
 	-- Outside the zone, top center
 	Inv.outside = LUI.UIElement.new()
@@ -275,14 +300,16 @@ BRHud.NewInventory = function (Controller)
 	Inv.outsideDist = BRHud.Text(Inv.outside, 0, -10, 8, 12, LUI.Alignment.Right)
 	Inv:addElement(Inv.outside)
 
-	-- One-line notices, above the player panel
+	-- One-line notices, under the prompt, drawn like the alerts
 	Inv.note = LUI.UIElement.new()
-	local NoteBottom = BRHud.PanelBottom + BRHud.PanelHeight + 6
-	Inv.note:setLeftRight(false, false, -140, 140)
-	Inv.note:setTopBottom(false, true, -NoteBottom - 18, -NoteBottom)
-	BRHud.Rect(Inv.note, 0, 0, 0, 18, 0, 0, 0, 0.6)
-	Inv.noteText = BRHud.Text(Inv.note, 0, 0, 3, 12, LUI.Alignment.Center)
+	local Style = BRHud.AlertStyles.bang
+	BRHud.Rect(Inv.note, 0, 0, 0, BRHud.NoticeHeight, 0, 0, 0, 0.6)
+	BRHud.Rect(Inv.note, 0, nil, 0, BRHud.NoticeHeight, Style.R, Style.G, Style.B, 1):setLeftRight(true, false, 0, 3)
+	BRHud.Icon(Inv.note, Style.Icon, 8, 3, 14, Style.R, Style.G, Style.B)
+	Inv.noteText = BRHud.Text(Inv.note, 26, -8, 3, 13, LUI.Alignment.Center)
+	BRHud.SetNoteWidth(Inv, "")
 	Inv:addElement(Inv.note)
+	BRHud.PlaceHint(Inv, Inv.hintShort, false)
 	Inv.noteKey = BRHud.Dvar("br_note")
 	Inv.noteLeft = 0
 
@@ -290,6 +317,41 @@ BRHud.NewInventory = function (Controller)
 	Inv:addElement(LUI.UITimer.new(50, "br_hud_tick", false, Inv))
 	BRHud.TickInventory(Inv, { timeElapsed = 0 })
 	return Inv
+end
+
+-- The prompt, the crate bar on top of it and the notice under it move together
+BRHud.PlaceHint = function (Inv, H, Low)
+	local Top = BRHud.HintTop
+	if Low then
+		Top = BRHud.HintLowTop
+	end
+	Inv.hint:setTopBottom(false, false, Top, Top + H)
+	Inv.hintBg:setTopBottom(true, false, 0, H)
+	Inv.hintEdge:setTopBottom(true, false, 0, H)
+	Inv.open:setTopBottom(false, false, Top - BRHud.HintGap - BRHud.OpenHeight, Top - BRHud.HintGap)
+	Inv.note:setTopBottom(false, false, Top + H + BRHud.HintGap, Top + H + BRHud.HintGap + BRHud.NoticeHeight)
+end
+
+BRHud.SetNoteWidth = function (Inv, Text)
+	local W = math.max(BRHud.HintWidth, BRHud.TextWidth(Text, 13) + 40)
+	Inv.note:setLeftRight(false, false, -W / 2, W / 2)
+end
+
+BRHud.TickOpen = function (Inv, Elapsed, Alive)
+	local Open = BRHud.Open
+	local Key = BRHud.Dvar("br_open")
+	if Key ~= Open.key then
+		Open.key = Key
+		Open.total = BRHud.Numbers(Key)[2] or 0
+		Open.left = Open.total
+	elseif Open.left > 0 then
+		Open.left = math.max(0, Open.left - Elapsed)
+	end
+	local On = Alive and Open.total > 0
+	BRHud.SetVisible(Inv.open, On)
+	if On then
+		Inv.openBar:setLeftRight(true, false, 2, 2 + (BRHud.OpenWidth - 4) * (1 - Open.left / Open.total))
+	end
 end
 
 BRHud.TickHeal = function (Elapsed)
@@ -367,6 +429,7 @@ BRHud.TickInventory = function (Inv, Event)
 	BRHud.UpdateBag(Inv.bag, Inv.controller, Bag)
 
 	-- Pickup prompt
+	BRHud.TickOpen(Inv, Elapsed, Alive)
 	local Hint = BRHud.Dvar("br_hint")
 	if not Alive or Hint == "" then
 		Inv.hint:setAlpha(0)
@@ -386,13 +449,12 @@ BRHud.TickInventory = function (Inv, Event)
 			Inv.hintName:setRGB(R, G, B)
 			local Sub = Parts[4] or ""
 			Inv.hintSub:setText(Sub)
-			local H = 44
+			local H = Inv.hintTall
 			if Sub == "" then
-				H = 34
+				H = Inv.hintShort
 			end
-			Inv.hintBg:setTopBottom(true, false, 0, H)
-			Inv.hintEdge:setTopBottom(true, false, 0, H)
-			BRHud.LayoutHintLine(Inv, Parts[2] or "")
+			BRHud.PlaceHint(Inv, H, Parts[5] == "1")
+			BRHud.LayoutHintLine(Inv, Parts[2] or "", Parts[3] or "")
 		end
 		Inv.hint:setAlpha(1)
 	end
@@ -415,6 +477,7 @@ BRHud.TickInventory = function (Inv, Event)
 		local Space = string.find(Note, " ", 1, true)
 		if Space ~= nil then
 			Inv.noteText:setText(string.sub(Note, Space + 1))
+			BRHud.SetNoteWidth(Inv, string.sub(Note, Space + 1))
 			Inv.noteLeft = BRHud.NoticeTime
 		end
 	elseif Inv.noteLeft > 0 then
@@ -424,8 +487,8 @@ BRHud.TickInventory = function (Inv, Event)
 end
 
 -- "Press [{+activate}] to pick up": text, the key in a yellow box, text,
--- centered as one line
-BRHud.LayoutHintLine = function (Inv, Line)
+-- centered as one line. The box grows if the line or the name need it
+BRHud.LayoutHintLine = function (Inv, Line, Name)
 	local Before, Command, After = string.match(Line, "^(.-)%[{(.-)}%](.*)$")
 	local Key = nil
 	if Command ~= nil then
@@ -436,29 +499,27 @@ BRHud.LayoutHintLine = function (Inv, Line)
 		Before = string.gsub(Line, "%[{.-}%]", "")
 		After = ""
 	end
-	local Size = 11
+	local Size = BRHud.HintLine
 	local WBefore = BRHud.TextWidth(Before, Size)
 	local WAfter = BRHud.TextWidth(After, Size)
 	local WKey = 0
 	if Key ~= nil then
-		WKey = math.max(14, BRHud.KeyWidth(Key, Size) + 6)
+		WKey = BRHud.KeyBoxWidth(Inv.hintKeyBox, Key)
 	end
-	local Gap = 4
+	local Gap = 6
 	local Total = WBefore + WAfter + WKey
 	if Key ~= nil then
 		Total = Total + Gap * 2
 	end
-	local X = (260 - Total) / 2
+	local W = math.max(BRHud.HintWidth, Total + 24, BRHud.TextWidth(Name, BRHud.HintName) + 24)
+	Inv.hint:setLeftRight(false, false, -W / 2, W / 2)
+	local X = (W + 3 - Total) / 2
 	Inv.hintBefore:setText(Before)
 	Inv.hintBefore:setLeftRight(true, false, X, X + WBefore + 2)
 	X = X + WBefore
 	if Key ~= nil then
 		X = X + Gap
-		Inv.hintKeyBox:setLeftRight(true, false, X, X + WKey)
-		Inv.hintKeyLines[1]:setLeftRight(true, false, 0, WKey)
-		Inv.hintKeyLines[2]:setLeftRight(true, false, 0, WKey)
-		Inv.hintKeyLines[4]:setLeftRight(true, false, WKey - 1, WKey)
-		BRHud.SetKeyText(Inv.hintKey, Key, WKey)
+		BRHud.SetKeyBox(Inv.hintKeyBox, X, Key)
 		Inv.hintKeyBox:setAlpha(1)
 		X = X + WKey + Gap
 	else

@@ -1,6 +1,5 @@
 -- Battle Royale HUD: the zone panel. Module of brhud.lua.
 -- Under the minimap and as wide as it:
---   title strip    "BATTLE ROYALE"
 --   black panel    warning icon, label, countdown / line / skull, progress bar
 --   blue strip     person icon, alive count, kills
 
@@ -42,15 +41,11 @@ BRHud.NewZonePanel = function (Controller)
 	local W = BRHud.MapWidth
 	local Panel = LUI.UIElement.new()
 	Panel:setLeftRight(true, false, BRHud.MapLeft, BRHud.MapLeft + W)
-	Panel:setTopBottom(true, false, BRHud.MapBottom + BRHud.Gap, BRHud.MapBottom + BRHud.Gap + 70)
+	Panel:setTopBottom(true, false, BRHud.MapBottom + BRHud.Gap, BRHud.MapBottom + BRHud.Gap + 51)
 	Panel.controller = Controller
 
-	-- Title strip
-	BRHud.Rect(Panel, 0, 0, 0, 14, 0, 0, 0, 0.6)
-	Panel.title = BRHud.Text(Panel, 0, 0, 1, 12, LUI.Alignment.Center)
-
 	-- Timer and progress
-	local Y = 16
+	local Y = 0
 	BRHud.Rect(Panel, 0, 0, Y, Y + 34, 0, 0, 0, 0.6)
 	BRHud.Icon(Panel, "br_hud_warn", 4, Y + 3, 11, 0.9, 0.15, 0.15)
 	Panel.label = BRHud.Text(Panel, 18, -38, Y + 3, 11)
@@ -64,7 +59,7 @@ BRHud.NewZonePanel = function (Controller)
 	Panel.bar:setLeftRight(true, false, Panel.barLeft, Panel.barLeft)
 
 	-- Alive and kills
-	Y = 52
+	Y = 36
 	BRHud.Rect(Panel, 0, 0, Y, Y + 15, 0.04, 0.1, 0.22, 0.75)
 	BRHud.Icon(Panel, "br_hud_person", 4, Y + 2, 11, 1, 1, 1)
 	Panel.alive = BRHud.Text(Panel, 18, -50, Y + 2, 11)
@@ -88,7 +83,6 @@ BRHud.TickZonePanel = function (Panel, Event)
 	end
 	Panel:setAlpha(1)
 
-	Panel.title:setText(BRHud.Dvar("br_hz_title"))
 	Panel.label:setText(BRHud.Dvar("br_hz_label"))
 	Panel.alive:setText(BRHud.Dvar("br_hz_alive"))
 	Panel.kills:setText(BRHud.KillsText(Panel.controller))

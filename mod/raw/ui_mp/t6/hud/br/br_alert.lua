@@ -5,7 +5,7 @@
 -- on screen.
 
 BRHud.AlertWidth = 235
-BRHud.AlertHeight = 30
+BRHud.AlertHeight = 34
 BRHud.AlertTime = 4000
 BRHud.AlertFade = 200
 BRHud.AlertSlide = 12
@@ -28,9 +28,9 @@ BRHud.NewAlert = function (Controller)
 	BRHud.Rect(Alert, 0, 0, 0, H, 0, 0, 0, 0.6)
 	Alert.stripe = BRHud.Rect(Alert, 0, nil, 0, H, 1, 1, 1, 1)
 	Alert.stripe:setLeftRight(true, false, 0, 3)
-	Alert.icon = BRHud.Icon(Alert, "br_hud_info", 9, 7, 16, 1, 1, 1)
+	Alert.icon = BRHud.Icon(Alert, "br_hud_info", 9, 9, 16, 1, 1, 1)
 	Alert.title = BRHud.Text(Alert, 32, -6, 4, 12)
-	Alert.line = BRHud.Text(Alert, 32, -6, 17, 10)
+	Alert.line = BRHud.Text(Alert, 32, -6, 17, 13)
 	Alert.line:setRGB(0.83, 0.86, 0.89)
 	BRHud.Rect(Alert, 0, 0, H, H + 2, 1, 1, 1, 0.15)
 	Alert.barWidth = W

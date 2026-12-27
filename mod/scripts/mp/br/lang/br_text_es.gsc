@@ -31,13 +31,11 @@ br_text_es()
     br_settext( "es", "rarity4", "^3Legendario" );
     br_settext( "es", "choose_deploy", "DESPLIEGUE EN:" );
     br_settext( "es", "waiting_players", "ESPERANDO JUGADORES" );
-    br_settext( "es", "late_spectating", "La partida ya empezo. Espectando hasta la siguiente." );
     br_settext( "es", "deploy_chosen", "^2Punto de despliegue elegido." );
     br_settext( "es", "deploy_invalid", "^1No se puede desplegar ahi." );
     br_settext( "es", "alive", "VIVOS: %1 / %2" );
     br_settext( "es", "alive_lobby", "JUGADORES: %1" );
     br_settext( "es", "kills", "BAJAS: %1" );
-    br_settext( "es", "mode_title", "BATALLA CAMPAL" );
     br_settext( "es", "outside_zone", "FUERA DE LA ZONA" );
     br_settext( "es", "outside_dist", "Distancia: %1 m" );
     br_settext( "es", "att_needprimary", "Equipa un arma principal para usar el accesorio." );

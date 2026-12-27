@@ -383,7 +383,7 @@ br_refreshlanghud()
     vals = br_hpvalues();
     self.br_hpsent = self br_hplistfor( vals, br_hpjoin( vals, -1 ) );
     self setclientdvars( "br_hp_me", self getentitynumber(), "br_hp_name", self.name, "br_hp_max", level.br_maxhealth + " " + level.br_maxarmor, "br_hp_list", self.br_hpsent );
-    self setclientdvars( "br_hz_on", on, "br_hz_title", self br_pt( "mode_title" ), "br_hz_label", self br_pt( level.br_stormlabelkey ), "br_hz_alive", self br_alivetext(), "br_hz_kills", self br_ptf( "kills", self.br_kills ), "br_hz_kfmt", self br_ptf( "kills", "#" ), "br_hz_klist", br_killlist() );
+    self setclientdvars( "br_hz_on", on, "br_hz_label", self br_pt( level.br_stormlabelkey ), "br_hz_alive", self br_alivetext(), "br_hz_kills", self br_ptf( "kills", self.br_kills ), "br_hz_kfmt", self br_ptf( "kills", "#" ), "br_hz_klist", br_killlist() );
     self br_sendzonetimer();
     self br_sendzonemap();
     self setclientdvar( "br_mm", level.br_mapcorners );
@@ -407,9 +407,6 @@ br_refreshlanghud()
     // Last: the client takes everything above as this match's
     level.br_hudsendseq++;
     self setclientdvar( "br_hud_key", level.br_hudkey + " " + level.br_hudsendseq );
-
-    if ( isdefined( self.br_spectatekey ) && isdefined( self.br_hud_spectate ) )
-        self.br_hud_spectate settext( self br_pt( self.br_spectatekey ) );
 }
 
 // For the TAB scoreboard: "title|alive|place place ...|mode|description" by client number. 0: still
@@ -485,12 +482,6 @@ br_createplayerhud()
     self.br_hud_stormoverlay.sort = -10;
     self.br_hud_stormoverlay.hidewheninmenu = 1;
 
-    // Spectator line: "joined late" (br_setspectatetext)
-    self.br_hud_spectate = self createfontstring( "objective", 1.6 );
-    self.br_hud_spectate setpoint( "TOP", "TOP", 0, 110 );
-    self.br_hud_spectate.alpha = 0;
-    self.br_hud_spectate.hidewheninmenu = 1;
-
     // Bots do not need the item markers; br_itemiconsbots 1 gives them too, to
     // test the loop without players
     if ( !self is_bot() || getdvarint( "br_itemiconsbots" ) )
@@ -546,16 +537,6 @@ br_bloodloop()
     }
 }
 
-// The text key is kept so it can be rewritten if the language changes
-br_setspectatetext( key )
-{
-    self.br_spectatekey = key;
-    if ( !isdefined( self.br_hud_spectate ) )
-        return;
-    self.br_hud_spectate settext( self br_pt( key ) );
-    self.br_hud_spectate.alpha = 1;
-}
-
 // End of match: the zone timer, the alive counter and every player's HUD would
 // otherwise stay on screen over the victory screen and the final killcam
 br_hideallhud()
@@ -565,8 +546,6 @@ br_hideallhud()
         p br_hideplayerhud();
         if ( !p is_bot() )
             p setclientdvar( "br_hz_on", "0" );
-        if ( isdefined( p.br_hud_spectate ) )
-            p.br_hud_spectate.alpha = 0;
         if ( isdefined( p.br_itemicons ) )
         {
             foreach ( icon in p.br_itemicons )
@@ -583,7 +562,7 @@ br_hideplayerhud()
         self setclientdvars( "br_hint", "", "br_out", "", "br_inv", "", "br_heal", br_nextseq() + " 0 0" );
 }
 
-// Pickup prompt for the item in view ("r g b|line|name|subline"), "" to hide.
+// Pickup prompt for the item in view ("r g b|line|name|subline|low"), "" to hide.
 // The line keeps [{+activate}]: the client puts the player's key there.
 br_sendhint( item )
 {
@@ -601,10 +580,44 @@ br_sendhint( item )
     sub = "";
     if ( item.br_type == "weapon" && isdefined( item.br_rarity ) )
         sub = br_plain( self br_pt( level.br_raritynames[item.br_rarity] ) );
-    self setclientdvar( "br_hint", br_colorstr( br_itemcolor( item ) ) + "|" + br_plain( line ) + "|" + br_plain( self br_itemname( item ) ) + "|" + sub );
+    self setclientdvar( "br_hint", br_colorstr( br_itemcolor( item ) ) + "|" + br_plain( line ) + "|" + br_plain( self br_itemname( item ) ) + "|" + sub + "|" + self.br_hintlow );
 }
 
-// One-line notice above the player panel (medkits full, armor full...)
+// Is one of the game's own prompts within reach? "Pick up" on the player's explosives,
+// "destroy" on somebody else's. A bit farther than they show, so ours moves first.
+br_gamehintnear()
+{
+    foreach ( p in level.players )
+    {
+        if ( !isdefined( p.weaponobjectwatcherarray ) )
+            continue;
+        foreach ( watcher in p.weaponobjectwatcherarray )
+        {
+            if ( !isdefined( watcher.objectarray ) )
+                continue;
+            foreach ( object in watcher.objectarray )
+            {
+                if ( !isdefined( object ) || distancesquared( self.origin, object.origin ) > 130 * 130 )
+                    continue;
+                if ( p == self && isdefined( object.pickuptrigger ) )
+                    return 1;
+                if ( p != self && isdefined( object.enemytrigger ) )
+                    return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+// Supply crate being opened: the client fills a bar for ms. 0 = stopped.
+br_sendopening( ms )
+{
+    if ( self is_bot() )
+        return;
+    self setclientdvar( "br_open", br_nextseq() + " " + ms );
+}
+
+// One-line notice under the pickup prompt (medkits full, armor full...)
 br_notice( key )
 {
     if ( self is_bot() )

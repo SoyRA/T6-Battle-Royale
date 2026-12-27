@@ -29,6 +29,7 @@ br_usablesloop()
     self endon( "disconnect" );
     self endon( "death" );
     usewas = 0;
+    self.br_hintlow = 0;
     for ( ;; )
     {
         wait 0.1;
@@ -41,9 +42,11 @@ br_usablesloop()
             item = self br_finditeminview();
         if ( isdefined( item ) )
         {
-            if ( !isdefined( self.br_lookitem ) || self.br_lookitem != item )
+            low = self br_gamehintnear();
+            if ( !isdefined( self.br_lookitem ) || self.br_lookitem != item || self.br_hintlow != low )
             {
                 self.br_lookitem = item;
+                self.br_hintlow = low;
                 self br_sendhint( item );
             }
         }

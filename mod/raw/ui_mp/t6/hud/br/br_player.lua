@@ -7,7 +7,8 @@
 
 BRHud.PanelWidth = 220
 BRHud.PanelHeight = 44
-BRHud.PanelBottom = 14
+-- Bottom edge level with the one of the game's ammo counter
+BRHud.PanelBottom = 4
 BRHud.ArmorSegments = 5
 
 BRHud.NewPlayerPanel = function (Controller)

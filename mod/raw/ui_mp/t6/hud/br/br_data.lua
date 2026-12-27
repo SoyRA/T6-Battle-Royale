@@ -2,7 +2,6 @@
 -- It comes from the server as client dvars (br_hud.gsc), texts already in the
 -- player's language:
 --   br_hz_on      "1" show / "0" hide the zone panel
---   br_hz_title   "BATTLE ROYALE"
 --   br_hz_label   "ZONE CLOSES IN:" ...
 --   br_hz_timer   "seq ms_left ms_total mode" (mode 0 hidden, 1 white, 2 red);
 --                 counted down here, so the server sends it once per phase
@@ -19,13 +18,15 @@
 --   br_hp_max     "125 200": max health and max armor
 --   br_heal       "seq ms amount": medkit in use for ms, then +amount health
 --   br_rar_names  "Common|Uncommon|Rare|Epic|Legendary" (colors: BRHud.RarityColors)
---   br_hint       "r g b|line|name|subline": pickup prompt, "" to hide; the line
---                 has [{+activate}] where the player's key goes
+--   br_hint       "r g b|line|name|subline|low": pickup prompt, "" to hide; the line
+--                 has [{+activate}] where the player's key goes; low 1 leaves
+--                 room for the game's own prompt
+--   br_open       "seq ms": supply crate being opened, for ms; 0 stopped
 --   br_inv        "selected|weapon|next|drop|close|name|name...": the list of
 --                 attachments of the weapon in hand, "" when closed
 --   br_out        meters to the zone, "" when inside; br_out_t the title and
 --                 br_out_fmt "Distance: # m"
---   br_note       "seq text": one-line notice above the player panel
+--   br_note       "seq text": one-line notice under the pickup prompt
 --   br_alert      "seq severity|title|line": alert next to the minimap;
 --                 severity info / warn / bang picks the icon and the color
 --   br_zm, br_mm  the zone and the corners of the map image (see

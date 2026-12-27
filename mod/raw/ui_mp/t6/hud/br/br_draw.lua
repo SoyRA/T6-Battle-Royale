@@ -6,9 +6,10 @@
 -- setLeftRight(true, false, 13, 163), setTopBottom(true, false, 7, 187)
 BRHud.MapLeft = 13
 BRHud.MapWidth = 150
-BRHud.MapBottom = 187
+-- Where its drawing ends: the box goes on 7 units below the compass strip
+BRHud.MapBottom = 180
 BRHud.MapTop = 7
-BRHud.Gap = 3
+BRHud.Gap = 2
 
 BRHud.Font = function ()
 	return CoD.fonts.Condensed or CoD.fonts.Default
