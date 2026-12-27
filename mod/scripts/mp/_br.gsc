@@ -113,6 +113,8 @@ br_replacefuncs()
     replacefunc( maps\mp\gametypes\_globallogic_player::playerkilled_obituary, ::br_obituary );
     // End screen: FFA shows VICTORY to the top 3; here only to the winner.
     replacefunc( maps\mp\gametypes\_hud_message::isintop, ::br_isintop );
+    // ... and its 1st, 2nd and 3rd are the real places, not the order of who is left.
+    replacefunc( maps\mp\gametypes\_hud_message::updateoutcome, ::br_updateoutcome );
     // No XP: the dedicated server is a public match for the engine, so the
     // builtins addrankxp / addrankxpvalue keep adding rank and weapon XP even
     // with level.rankedmatch = 0. Both only run when shouldaddrankxp says so
@@ -164,6 +166,7 @@ br_initcallbacks()
     level.onplayerdamage = ::br_onplayerdamage;
     level.br_orig_onplayerkilled = level.onplayerkilled;
     level.onplayerkilled = ::br_onplayerkilled;
+    level.onoutcomenotify = ::br_outcomenotify;
     level.ononeleftevent = ::br_ononeleftevent;
     level.ondeadevent = ::br_ondeadevent;
 }

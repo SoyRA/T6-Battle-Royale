@@ -283,6 +283,54 @@ br_dialogall( key )
         p br_dialog( key );
 }
 
+// The first three by their place, with a hole where that player has left the server.
+// Without a winner, the game's own list.
+br_podium()
+{
+    podium = [];
+    foreach ( p in level.players )
+    {
+        if ( isdefined( p.br_place ) && p.br_place <= 3 )
+            podium[p.br_place - 1] = p;
+    }
+    if ( !isdefined( podium[0] ) )
+        return level.placement["all"];
+    return podium;
+}
+
+// End screen. The game numbers level.placement["all"] in order, so with the 2nd gone
+// it would show the 3rd as 2nd. outcomenotify reads the list before its first wait
+// (none left once doingnotify is off), so it gets ours only for that moment.
+br_outcomenotify( winner, isroundend, endreasontext )
+{
+    self endon( "disconnect" );
+    while ( self.doingnotify )
+        wait 0.05;
+    all = level.placement["all"];
+    level.placement["all"] = br_podium();
+    self thread maps\mp\gametypes\_hud_message::outcomenotify( winner, isroundend, endreasontext );
+    level.placement["all"] = all;
+}
+
+// Replaces _hud_message::updateoutcome: somebody left with the end screen up. The game
+// moves everybody below one place up; here only the name of who left goes away.
+br_updateoutcome( firsttitle, secondtitle, thirdtitle )
+{
+    self endon( "disconnect" );
+    self endon( "reset_outcome" );
+    for ( ;; )
+    {
+        self waittill( "update_outcome" );
+        podium = br_podium();
+        if ( isdefined( firsttitle ) && !isdefined( podium[0] ) )
+            firsttitle.alpha = 0;
+        if ( isdefined( secondtitle ) && !isdefined( podium[1] ) )
+            secondtitle.alpha = 0;
+        if ( isdefined( thirdtitle ) && !isdefined( podium[2] ) )
+            thirdtitle.alpha = 0;
+    }
+}
+
 // Replaces _hud_message::isintop, only used by outcomenotify to pick
 // VICTORY (top 3 in FFA) or DEFEAT. In the battle royale only 1st wins:
 // level.placement["all"] follows br_setplacementscores, so [0] is the winner.
