@@ -18,9 +18,9 @@
 --   br_hp_max     "125 200": max health and max armor
 --   br_heal       "seq ms amount": medkit in use for ms, then +amount health
 --   br_rar_names  "Common|Uncommon|Rare|Epic|Legendary" (colors: BRHud.RarityColors)
---   br_hint       "r g b|line|name|subline|low": pickup prompt, "" to hide; the line
---                 has [{+activate}] where the player's key goes; low 1 leaves
---                 room for the game's own prompt
+--   br_hint       "r g b|line|name|subline": pickup prompt, "" to hide; the line has
+--                 [{+activate}] where the player's key goes. With "|r g b|line|name"
+--                 after it, a second box under the first
 --   br_open       "seq ms": supply crate being opened, for ms; 0 stopped
 --   br_inv        "selected|weapon|next|drop|close|name|name...": the list of
 --                 attachments of the weapon in hand, "" when closed

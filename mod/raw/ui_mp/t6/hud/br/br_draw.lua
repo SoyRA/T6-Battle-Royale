@@ -6,8 +6,8 @@
 -- setLeftRight(true, false, 13, 163), setTopBottom(true, false, 7, 187)
 BRHud.MapLeft = 13
 BRHud.MapWidth = 150
--- Where its drawing ends: the box goes on 7 units below the compass strip
-BRHud.MapBottom = 180
+-- Where its drawing ends: the box goes on 6 units below the compass strip
+BRHud.MapBottom = 181
 BRHud.MapTop = 7
 BRHud.Gap = 2
 

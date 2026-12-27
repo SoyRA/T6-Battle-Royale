@@ -29,7 +29,7 @@ br_usablesloop()
     self endon( "disconnect" );
     self endon( "death" );
     usewas = 0;
-    self.br_hintlow = 0;
+    self.br_hintkey = "";
     for ( ;; )
     {
         wait 0.1;
@@ -38,35 +38,158 @@ br_usablesloop()
 
         // With the inventory open the use key is its own (br_inventoryloop)
         item = undefined;
-        if ( !self.br_invopen )
+        mine = self br_mineathand();
+        if ( self.br_invopen )
+            mine = undefined;
+        else
             item = self br_finditeminview();
-        if ( isdefined( item ) )
+        // The crate is held too: it goes first
+        if ( isdefined( item ) && item.br_type == "crate" )
+            mine = undefined;
+
+        key = "";
+        if ( isdefined( item ) || isdefined( mine ) )
+            key = br_hintid( item ) + " " + br_hintid( mine );
+        if ( self.br_hintkey != key )
         {
-            low = self br_gamehintnear();
-            if ( !isdefined( self.br_lookitem ) || self.br_lookitem != item || self.br_hintlow != low )
-            {
-                self.br_lookitem = item;
-                self.br_hintlow = low;
-                self br_sendhint( item );
-            }
-        }
-        else if ( isdefined( self.br_lookitem ) )
-        {
-            self.br_lookitem = undefined;
-            self br_sendhint( undefined );
+            self.br_hintkey = key;
+            self br_sendhint( item, mine );
         }
 
         usenow = self usebuttonpressed();
         if ( !usenow )
             self.br_invused = undefined;
-        if ( usenow && !usewas && isdefined( item ) && !isdefined( self.br_invused ) )
+        take = 0;
+        if ( usenow && !usewas && !isdefined( self.br_invused ) )
+        {
+            // Both at hand: a tap takes the item, holding the key is for the explosive
+            if ( isdefined( item ) && isdefined( mine ) )
+                presstime = gettime();
+            else if ( isdefined( item ) )
+                take = 1;
+            else if ( isdefined( mine ) )
+                self br_usemine( mine );
+        }
+        else if ( isdefined( presstime ) && !usenow )
+        {
+            presstime = undefined;
+            take = isdefined( item );
+        }
+        else if ( isdefined( presstime ) && gettime() - presstime >= 300 )
+        {
+            presstime = undefined;
+            if ( isdefined( mine ) )
+                self br_usemine( mine );
+        }
+        if ( take )
         {
             self br_pickup( item );
-            self.br_lookitem = undefined;
+            self.br_hintkey = "";
             self br_sendhint( undefined );
         }
         usewas = usenow;
     }
+}
+
+br_hintid( ent )
+{
+    if ( !isdefined( ent ) )
+        return "-";
+    return "" + ent getentitynumber();
+}
+
+// The game's "pick up" (own explosives) and "destroy" (somebody else's) are replaced by our
+// prompt and key: their triggers are hidden, so they show nothing, and claimed by themselves,
+// so watchusetrigger ignores the key until br_usemine(). Keeps level.br_mines up to date.
+br_mineswatch()
+{
+    level endon( "game_ended" );
+    level.br_mines = [];
+    for ( ;; )
+    {
+        mines = [];
+        foreach ( p in level.players )
+        {
+            if ( !isdefined( p.weaponobjectwatcherarray ) )
+                continue;
+            foreach ( watcher in p.weaponobjectwatcherarray )
+            {
+                if ( !isdefined( watcher.objectarray ) )
+                    continue;
+                foreach ( object in watcher.objectarray )
+                {
+                    if ( !isdefined( object ) || !isdefined( br_minename( object ) ) )
+                        continue;
+                    br_hidetrigger( object.pickuptrigger );
+                    br_hidetrigger( object.enemytrigger );
+                    mines[mines.size] = object;
+                }
+            }
+        }
+        level.br_mines = mines;
+        wait 0.1;
+    }
+}
+
+br_hidetrigger( trigger )
+{
+    if ( !isdefined( trigger ) )
+        return;
+    trigger setinvisibletoall();
+    trigger.claimedby = trigger;
+}
+
+// The nearest planted explosive that the player can pick up or destroy now
+br_mineathand()
+{
+    best = undefined;
+    eye = self geteye();
+    fwd = anglestoforward( self getplayerangles() );
+    foreach ( object in level.br_mines )
+    {
+        if ( !isdefined( object ) )
+            continue;
+        trigger = self br_minetrigger( object );
+        if ( !isdefined( trigger ) || !self istouching( trigger ) )
+            continue;
+        // Looking at it, or on top of it: the same rule as the loot
+        d = distance( self.origin, object.origin );
+        if ( d > 45 && vectordot( fwd, vectornormalize( object.origin - eye ) ) < 0.8 )
+            continue;
+        if ( !isdefined( best ) || d < distance( self.origin, best.origin ) )
+            best = object;
+    }
+    return best;
+}
+
+br_ismine( object )
+{
+    return isdefined( object.owner ) && object.owner == self;
+}
+
+br_minetrigger( object )
+{
+    if ( self br_ismine( object ) )
+        return object.pickuptrigger;
+    return object.enemytrigger;
+}
+
+// Text key of a planted explosive, undefined if it is not one of the loot
+br_minename( object )
+{
+    if ( !isdefined( object.name ) )
+        return undefined;
+    if ( isdefined( level.br_lethals[object.name] ) )
+        return level.br_lethals[object.name];
+    return level.br_tacticals[object.name];
+}
+
+// Through the game's own code, which picks it up or destroys it with its sound and its checks
+br_usemine( mine )
+{
+    trigger = self br_minetrigger( mine );
+    trigger.claimedby = undefined;
+    trigger notify( "trigger", self );
 }
 
 br_finditeminview()

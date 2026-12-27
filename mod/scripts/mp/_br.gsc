@@ -209,6 +209,7 @@ br_startthreads()
     level thread br_disablestats();
     level thread br_createserverhud();
     level thread br_spawnallloot();
+    level thread br_mineswatch();
     level thread br_lobbyflow();
     level thread br_onplayerconnect();
     level thread br_chatcommands();

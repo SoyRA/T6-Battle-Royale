@@ -50,6 +50,9 @@ br_text_es()
     br_settext( "es", "medkit_item", "^2Botiquin" );
     br_settext( "es", "hold_open_crate", "Manten ^3[{+activate}]^7 para abrir la caja" );
     br_settext( "es", "press_pickup", "Pulsa ^3[{+activate}]^7 para recoger" );
+    br_settext( "es", "hold_pickup", "Manten ^3[{+activate}]^7 para recoger" );
+    br_settext( "es", "press_destroy", "Pulsa ^3[{+activate}]^7 para destruir" );
+    br_settext( "es", "hold_destroy", "Manten ^3[{+activate}]^7 para destruir" );
     br_settext( "es", "armor_max", "Blindaje al maximo." );
     br_settext( "es", "medkits_max", "Botiquines al maximo." );
     br_settext( "es", "perk_owned", "Ya tienes esa ventaja." );

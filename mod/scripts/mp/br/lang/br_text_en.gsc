@@ -50,6 +50,9 @@ br_text_en()
     br_settext( "en", "medkit_item", "^2Medkit" );
     br_settext( "en", "hold_open_crate", "Hold ^3[{+activate}]^7 to open the crate" );
     br_settext( "en", "press_pickup", "Press ^3[{+activate}]^7 to pick up" );
+    br_settext( "en", "hold_pickup", "Hold ^3[{+activate}]^7 to pick up" );
+    br_settext( "en", "press_destroy", "Press ^3[{+activate}]^7 to destroy" );
+    br_settext( "en", "hold_destroy", "Hold ^3[{+activate}]^7 to destroy" );
     br_settext( "en", "armor_max", "Armor is at maximum." );
     br_settext( "en", "medkits_max", "Medkits are at maximum." );
     br_settext( "en", "perk_owned", "You already have that perk." );

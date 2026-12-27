@@ -43,6 +43,7 @@ and 16 bots.
 |---|---|---|
 | Choose the landing point | Click on the map | Right trigger (aim with the stick) |
 | Pick up an item | Use key | X |
+| Pick up your planted explosive, or destroy an enemy Trophy System | Use key (hold it next to an item) | X (hold it next to an item) |
 | Open a supply drop | Hold the use key | Hold X |
 | Use a medkit (+40 health) | Use scorestreak key | D-pad right |
 | Open or close the inventory (attachments of the weapon in hand) | Previous scorestreak key | D-pad down |

@@ -394,7 +394,7 @@ br_refreshlanghud()
     self setclientdvars( "br_out", "", "br_hint", "" );
     self br_sendinventory();
     self br_sendplacesto( br_placelist() );
-    self.br_lookitem = undefined;
+    self.br_hintkey = "";
 
     names = "";
     for ( i = 0; i < level.br_raritynames.size; i++ )
@@ -562,51 +562,42 @@ br_hideplayerhud()
         self setclientdvars( "br_hint", "", "br_out", "", "br_inv", "", "br_heal", br_nextseq() + " 0 0" );
 }
 
-// Pickup prompt for the item in view ("r g b|line|name|subline|low"), "" to hide.
-// The line keeps [{+activate}]: the client puts the player's key there.
-br_sendhint( item )
+br_throwablecolor()
+{
+    return ( 1, 0.25, 0.25 );
+}
+
+// Pickup prompt for the item in view and for the planted explosive at hand (mine), "" to
+// hide: "r g b|line|name|subline", and "|r g b|line|name" for the second box when
+// there are both. The lines keep [{+activate}]: the client puts the player's key there.
+br_sendhint( item, mine )
 {
     if ( self is_bot() )
         return;
-    if ( !isdefined( item ) )
+    hint = "";
+    if ( isdefined( item ) )
     {
-        self setclientdvar( "br_hint", "" );
-        return;
+        line = "press_pickup";
+        if ( item.br_type == "crate" )
+            line = "hold_open_crate";
+        sub = "";
+        if ( item.br_type == "weapon" && isdefined( item.br_rarity ) )
+            sub = br_plain( self br_pt( level.br_raritynames[item.br_rarity] ) );
+        hint = br_colorstr( br_itemcolor( item ) ) + "|" + br_plain( self br_pt( line ) ) + "|" + br_plain( self br_itemname( item ) ) + "|" + sub;
+        if ( isdefined( mine ) )
+            hint += "|" + self br_minehint( mine, "hold" );
     }
-    if ( item.br_type == "crate" )
-        line = self br_pt( "hold_open_crate" );
-    else
-        line = self br_pt( "press_pickup" );
-    sub = "";
-    if ( item.br_type == "weapon" && isdefined( item.br_rarity ) )
-        sub = br_plain( self br_pt( level.br_raritynames[item.br_rarity] ) );
-    self setclientdvar( "br_hint", br_colorstr( br_itemcolor( item ) ) + "|" + br_plain( line ) + "|" + br_plain( self br_itemname( item ) ) + "|" + sub + "|" + self.br_hintlow );
+    else if ( isdefined( mine ) )
+        hint = self br_minehint( mine, "press" );
+    self setclientdvar( "br_hint", hint );
 }
 
-// Is one of the game's own prompts within reach? "Pick up" on the player's explosives,
-// "destroy" on somebody else's. A bit farther than they show, so ours moves first.
-br_gamehintnear()
+br_minehint( mine, how )
 {
-    foreach ( p in level.players )
-    {
-        if ( !isdefined( p.weaponobjectwatcherarray ) )
-            continue;
-        foreach ( watcher in p.weaponobjectwatcherarray )
-        {
-            if ( !isdefined( watcher.objectarray ) )
-                continue;
-            foreach ( object in watcher.objectarray )
-            {
-                if ( !isdefined( object ) || distancesquared( self.origin, object.origin ) > 130 * 130 )
-                    continue;
-                if ( p == self && isdefined( object.pickuptrigger ) )
-                    return 1;
-                if ( p != self && isdefined( object.enemytrigger ) )
-                    return 1;
-            }
-        }
-    }
-    return 0;
+    line = how + "_destroy";
+    if ( self br_ismine( mine ) )
+        line = how + "_pickup";
+    return br_colorstr( br_throwablecolor() ) + "|" + br_plain( self br_pt( line ) ) + "|" + br_plain( self br_pt( br_minename( mine ) ) );
 }
 
 // Supply crate being opened: the client fills a bar for ms. 0 = stopped.
@@ -884,7 +875,7 @@ br_itemcolor( item )
         case "attachment":
             return ( 0.2, 1, 1 );
         case "throwable":
-            return ( 1, 0.25, 0.25 );
+            return br_throwablecolor();
         case "crate":
             return ( 1, 0.8, 0 );
     }
