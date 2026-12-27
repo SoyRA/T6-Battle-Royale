@@ -87,8 +87,8 @@ First set up a normal server with the
 1. Extract `mp_br_v<version>.zip` in `%LOCALAPPDATA%\Plutonium\storage\t6\mods\`.
 2. Extract `mp_br_server_cfg_v<version>.zip` in `%LOCALAPPDATA%\Plutonium\storage\t6\`. It has
    `br_dedicated.cfg`, an example configuration, and `gamesettings\br.cfg`, the rules of the match.
-   If you already have a server configuration, keep yours and copy only its Battle Royale part and
-   the rotation.
+   If you already have a server configuration, see
+   [With your own configuration](#with-your-own-configuration).
 3. Let the players download the mod (FastDL). Any web server works: it has to serve a folder with
    `mods/mp_br/mod.ff`, `mods/mp_br/mp_br.iwd` and `mods/mp_br/mod.json`. Use a copy with only those
    files, because the server also writes its logs in `mods\mp_br`. Write the address in
@@ -106,6 +106,25 @@ First set up a normal server with the
    ```
 
 Load the mod only with `fs_game`. To play with bots, see [Bots](#bots).
+
+> [!WARNING]
+> Use the mod only on a server that plays nothing but Battle Royale. It replaces Free-for-All, and it is not
+> meant for the other game modes: Battle Royale does not start in them, but the mod is still loaded and some
+> of its changes to the game's HUD can stay. For other modes, use another server without the mod.
+
+#### With your own configuration
+
+Keep yours and copy only the Downloads, Battle Royale and Rotation parts of `br_dedicated.cfg`. Your
+name, password, rcon and log settings do not affect the mod. Check these:
+
+- **`sv_wwwBaseURL` and `sv_maprotation`:** delete your old lines. If a setting is there twice, the last
+  one wins.
+- **The rotation:** the maps need `execgts br.cfg` before them, not `dm.cfg`. Do not mix other game
+  modes in it.
+- **The log:** with the mod loaded it is in `storage\t6\mods\mp_br\`. If a tool such as IW4MAdmin reads
+  it, change the path there.
+- **Other server scripts:** the ones that give weapons, perks or killstreaks, or that change the health,
+  the damage or the respawn, can break the match. If something fails, try without them first.
 
 ### Bots
 
