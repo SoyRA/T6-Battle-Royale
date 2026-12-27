@@ -16,7 +16,7 @@ require("T6.HUD.br.br_draw")         -- layout and drawing helpers
 require("T6.HUD.br.br_zonepanel")    -- zone panel, under the minimap
 require("T6.HUD.br.br_deploy")       -- the line under the deploy map
 require("T6.HUD.br.br_player")       -- player panel: health and armor
-require("T6.HUD.br.br_inventory")    -- medkits, rarity, pickup prompt, notices
+require("T6.HUD.br.br_inventory")    -- medkits, inventory, rarity, pickup prompt, notices
 require("T6.HUD.br.br_gamehud")      -- changes to the game's own HUD
 require("T6.HUD.br.br_visibility")   -- when each panel shows
 require("T6.HUD.br.br_zonemap")      -- the zone on the minimap and the ESC map

@@ -7,15 +7,12 @@ BRHud.MinimapHideBits = { "EMP_ACTIVE", "DEMO_CAMERA_MODE_THIRDPERSON", "DEMO_CA
 	"DEMO_ALL_GAME_HUD_HIDDEN", "SELECTING_LOCATION", "IN_KILLCAM", "IS_FLASH_BANGED", "UI_ACTIVE",
 	"IS_SCOPED", "EXTRACAM_ON", "SCOREBOARD_OPEN", "GAME_ENDED" }
 
--- The zone panel goes with the minimap (BRHud.MinimapVisible). The player
--- panel and the medkits go with the weapon and ammo (ammoarea.lua), except
--- PLAYER_DEAD and SPECTATING_CLIENT: we keep showing the dead player's and the
--- watched player's data. Scoped, the game only hides the minimap; the player
--- panel hides too, as health and armor at a glance are an advantage. Flashbangs
--- and concussion grenades both set IS_FLASH_BANGED.
--- The medkits and the weapon rarity stay while scoped (BRHud.InventoryHideBits),
--- and the zone panel stays on the deploy map (BRHud.ZoneHideBits): its timer
--- is the only thing telling how long until the deploy.
+-- The zone panel goes with the minimap (BRHud.ZonePanelVisible), but stays on the deploy map
+-- (BRHud.ZoneHideBits): its timer tells how long until the deploy. The player panel and the
+-- medkits go with the weapon and ammo (ammoarea.lua), except PLAYER_DEAD and SPECTATING_CLIENT:
+-- we keep showing the dead player's and the watched player's data. Scoped, the player panel
+-- hides, as health and armor at a glance are an advantage; the medkits and the weapon rarity
+-- stay (BRHud.InventoryHideBits). Flashbangs and concussion grenades both set IS_FLASH_BANGED.
 BRHud.PlayerHideBits = { "EMP_ACTIVE", "DEMO_CAMERA_MODE_THIRDPERSON", "DEMO_CAMERA_MODE_MOVIECAM",
 	"DEMO_ALL_GAME_HUD_HIDDEN", "SELECTING_LOCATION", "IN_KILLCAM", "IS_FLASH_BANGED", "UI_ACTIVE",
 	"IS_SCOPED", "SCOREBOARD_OPEN", "GAME_ENDED", "IN_VEHICLE", "IN_GUIDED_MISSILE",

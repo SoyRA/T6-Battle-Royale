@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  FLOW: lobby -> deploy -> playing
-// =====================================================================
 br_graceperiod()
 {
     // Keeps the grace period (players can still join) until the deploy
@@ -32,10 +28,9 @@ br_graceperiod()
     wait 5;
 }
 
-// Teams mean nothing in Free-for-All, but changing team kills the player, and
-// the native spawnbot command asks for a random one just after each bot spawns:
-// about half of the bots died. The rule allowInGameTeamChange does not prevent
-// it in a private match, so whoever already has a team keeps it.
+// Changing team kills the player, and the native spawnbot command asks for a random one
+// just after each bot spawns: about half of the bots died. allowInGameTeamChange does not
+// prevent it in a private match, so whoever already has a team keeps it.
 br_autoassign( comingfrommenu )
 {
     if ( self br_hasteam() )
@@ -102,7 +97,7 @@ br_lobbyflow()
         if ( isdefined( p.br_state ) && p.br_state == "lobby" )
             p thread br_deploy();
     }
-    wait 5.5;
+    wait 5.5;       // the way down takes 5.05 s (br_deploy): everybody has landed
     level.br_phase = "playing";
     br_updatealivecount();
     br_dialogall( "generic_boost" );
@@ -258,17 +253,16 @@ br_lobbyplayer()
         }
         self endlocationselection();
         self.selectinglocation = undefined;
+        // Canceled: open it again. The wait keeps this from looping on the same frame
         wait 0.5;
     }
 }
 
-// If the scoreboard (TAB) or a menu is open when the selector opens, the client
-// never draws the map: the server still takes clicks, but the player sees
-// nothing. The client's HUD bits (scr_br_bits, written by br_visibility.lua) do say
-// SELECTING_LOCATION after TAB is released, with no map drawn, so that bit
-// alone is not enough. The selector is opened again whenever the scoreboard or
-// a menu closes while choosing a point, and when SELECTING_LOCATION is missing
-// for 1 s with nothing open.
+// With the scoreboard (TAB) or a menu open, the client never draws the selector's map, though
+// the server still takes clicks. So the selector is opened again when one of them closes
+// while choosing a point, and when the client has been without SELECTING_LOCATION
+// (scr_br_bits, from br_visibility.lua) for 1 s with nothing open. That bit alone is not
+// enough: after TAB is released it is set with no map drawn.
 br_selectorwatch()
 {
     self endon( "disconnect" );
@@ -320,7 +314,7 @@ br_selectorbitsreader()
             reason = "uiclosed";
         else if ( !isinarray( toks, "SELECTING_LOCATION" ) )
         {
-            missing++;
+            missing++;      // 4 answers are 1 s (br_selectorwatch asks every 0.25 s)
             if ( missing >= 4 && gettime() - lastreopen >= 2000 )
                 reason = "nobit";
         }
@@ -465,7 +459,7 @@ br_deploy()
     self playerlinkto( mover );
     self freezecontrols( 0 );
     mover moveto( pos + ( 0, 0, 5 ), 5, 0.5, 1.5 );
-    wait 5.05;
+    wait 5.05;      // the 5 s of moveto() and one more frame
     self unlink();
     mover delete();
     // Died on the way down (br_onplayerkilled): do not count a spectator as alive

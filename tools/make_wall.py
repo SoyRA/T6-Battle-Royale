@@ -29,7 +29,7 @@ SIDES = 96
 
 def heights(low):
     """Rows of vertices. The game works out the fog only at the vertices: with rows far apart, the
-    wall got darker and lighter as it went up. So, one every 250 units in all the heights that can
+    wall would get darker and lighter as it goes up. So, one every 250 units in all the heights that can
     be next to a player, and fewer above."""
     rows = [*range(-LOW - RISE - 1250, 2250, 250), *range(3000, FADE + 1, 1000), *range(FADE + 4000, TOP + 1, 4000)]
     return [low] + [z for z in rows if z > low + 10]

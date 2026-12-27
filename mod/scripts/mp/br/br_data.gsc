@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_map;
 #include scripts\mp\br\br_flow;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  DATA: weapons, perks, attachments, items
-// =====================================================================
 br_addweapon( base, ammotype, name, tier )
 {
     w = spawnstruct();
@@ -223,7 +219,7 @@ br_setdmgfactor( list, factors )
 br_addexplosive( weapon, center, edge )
 {
     e = spawnstruct();
-    e.center = center;   // game's damage at the centre / at the edge (weapon file)
+    e.center = center;   // game's damage at the center / at the edge (weapon file)
     e.edge = edge;
     level.br_explosives[weapon] = e;
 }
@@ -248,7 +244,7 @@ br_initdamage()
     // As much damage as the bolt-action ones, but it fires twice as fast
     br_setdmgfactor( "as50_mp", "0.35 0.4 0.46 0.52 1" );
 
-    // Explosives: the game's centre..edge range is mapped onto these, linearly
+    // Explosives: the game's center..edge range is mapped onto these, linearly
     level.br_explosivecenter = 110;
     level.br_explosiveedge = 70;
     level.br_explosives = [];

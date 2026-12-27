@@ -5,7 +5,7 @@
 // Built by tools\build_mod.ps1 with OpenAssetTools. Clients download it from the server.
 //  - no localize assets here: they stop the game (CGAME_UNKNOWN);
 //  - images (.iwi) also go in mp_br.iwd under images/, OAT does not embed the pixels.
-//    They are made from the SVG files in mod/art;
+//    They are made by build_images.py and build_models.py in mod/art;
 //  - 3D world icons need an effect technique set (the one of objpoint_default);
 //    2D HUD/LUI images need trivial_9z33feqw (the one of the hud_ materials).
 
@@ -23,7 +23,7 @@ material,br_hud_bag
 material,br_hud_info
 material,br_hud_bang
 
-// Chosen point on the deploy map: objective icon, yellow in the image
+// Deploy map: the chosen point (objective icon) and the cursor, in their own colors
 material,br_deploy_pin
 material,br_deploy_cursor
 
@@ -76,11 +76,8 @@ xmodel,br_zone_wall_22
 xmodel,br_zone_wall_23
 xmodel,br_zone_wall_24
 
-// LUI HUD. The game's hud.lua requires T6.HUD.gametypes.oic and then
-// builds LUI.createMenu["gametype_" .. g_gametype] if it exists. Our oic.lua only
-// loads brhud.lua, which defines gametype_dm: a new HUD element, no game file copied.
-// brhud.lua requires the modules in hud/br: list each one here too.
-// Only clients on this mod load it (mods/mp_br), and the mode is dm only.
+// LUI HUD. The game's hud.lua requires gametypes/oic.lua; ours only loads brhud.lua, a new HUD
+// element with no game file copied, and that one the modules in hud/br: list each one here too.
 rawfile,ui_mp/t6/hud/gametypes/oic.lua
 rawfile,ui_mp/t6/hud/brhud.lua
 rawfile,ui_mp/t6/hud/br/br_data.lua

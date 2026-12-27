@@ -15,7 +15,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
 #include scripts\mp\br\br_flow;
@@ -107,18 +106,15 @@ br_initsettings()
 
 br_replacefuncs()
 {
-    // Kill feed: with any attacker or means of death, the game prints a storm
-    // death as "<name>" plus a generic error text. br_obituary (br_damage.gsc)
-    // prints our own line and keeps BO2's behavior for every other death.
+    // The game prints a storm death as "<name>" plus a generic error text: br_obituary
+    // (br_damage.gsc) leaves it out
     replacefunc( maps\mp\gametypes\_globallogic_player::playerkilled_obituary, ::br_obituary );
     // End screen: FFA shows VICTORY to the top 3; here only to the winner.
     replacefunc( maps\mp\gametypes\_hud_message::isintop, ::br_isintop );
     // ... and its 1st, 2nd and 3rd are the real places, not the order of who is left.
     replacefunc( maps\mp\gametypes\_hud_message::updateoutcome, ::br_updateoutcome );
-    // No XP: the dedicated server is a public match for the engine, so the
-    // builtins addrankxp / addrankxpvalue keep adding rank and weapon XP even
-    // with level.rankedmatch = 0. Both only run when shouldaddrankxp says so
-    // (each score event and the end of match bonus). br_allowxp 1 brings XP back.
+    // No XP: on a dedicated server the engine adds it even with level.rankedmatch = 0, but
+    // only when shouldaddrankxp says so. br_allowxp 1 brings it back.
     replacefunc( maps\mp\_scoreevents::shouldaddrankxp, ::br_shouldaddrankxp );
     // Without XP, no medal popups either (the engine calls this one)
     if ( !level.br_allowxp )
@@ -173,24 +169,24 @@ br_initcallbacks()
 
 br_precache()
 {
-    precacheshader( "white" );
-    precacheshader( "br_loot_icon" );   // item markers (br_hud), from the mod's mod.ff
-    precacheshader( "progress_bar_fill" );
+    // The br_ ones come from the mod's mod.ff, the rest from the game
+    precacheshader( "white" );                       // red tint outside the zone
+    precacheshader( "br_loot_icon" );                // item markers
+    precachelocationselector( "br_deploy_cursor" );  // cursor of the deploy map
     precacheshader( "br_deploy_pin" );               // chosen deploy point
     precacheshader( "br_hud_person" );               // the ones of the others
-    precachelocationselector( "br_deploy_cursor" );              // cursor of the deploy map, from mod.ff
-    precacheshader( "compass_supply_drop_green" );
-    precachemodel( "tag_origin" );
-    precachemodel( "t6_wpn_supply_drop_ally" );
-    precachemodel( "p_glo_scavenger_pack" );   // ammo item
-    precachemodel( "t6_wpn_tablet_world" );    // perk item
-    precachemodel( "br_armor_plate" );         // armor and medkit items, from mod.ff
-    precachemodel( "br_medkit_case" );
+    precacheshader( "compass_supply_drop_green" );   // supply drop on the map
+    precachemodel( "tag_origin" );                   // carries the players down
+    precachemodel( "t6_wpn_supply_drop_ally" );      // supply crate
+    precachemodel( "p_glo_scavenger_pack" );         // ammo item
+    precachemodel( "t6_wpn_tablet_world" );          // perk item
+    precachemodel( "br_armor_plate" );               // armor item
+    precachemodel( "br_medkit_case" );               // medkit item
     for ( i = 0; i < level.br_wallcount; i++ )
-        precachemodel( "br_zone_wall_" + i );  // edge of the zone (br_storm)
+        precachemodel( "br_zone_wall_" + i );        // edge of the zone
 
     level.br_fx = [];
-    level.br_fx["impact"]     = loadfx( "explosions/fx_exp_equipment_lg" );  // airdrop landing
+    level.br_fx["impact"] = loadfx( "explosions/fx_exp_equipment_lg" );  // airdrop landing
 }
 
 br_initstate()
@@ -219,7 +215,7 @@ br_loginit()
 {
     if ( getdvar( "fs_game" ) != "" )
         br_log( "mod;fs_game=" + getdvar( "fs_game" ) + ";sv_wwwBaseURL=" + getdvar( "sv_wwwBaseURL" ) );
-    br_log( "lang;" + level.br_lang + ";" + br_t( "zone_closing" ) + ";" + br_tf( "died_in_zone", "X", 3 ) );
+    br_log( "lang;" + level.br_lang + ";" + br_t( "zone_closing" ) + ";" + br_tf( "died_outside_zone", "X", 3 ) );
     br_log( "init OK; map=" + getdvar( "mapname" ) );
 }
 
@@ -270,4 +266,12 @@ br_nomedal( medalindex )
 br_log( msg )
 {
     logprint( "BR;" + msg + "\n" );
+}
+
+// A value for the log, which may be undefined
+br_str( v )
+{
+    if ( !isdefined( v ) )
+        return "undefined";
+    return "" + v;
 }

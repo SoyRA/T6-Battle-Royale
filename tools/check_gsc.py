@@ -19,7 +19,8 @@ KEYWORDS = {"if", "while", "for", "foreach", "switch", "return", "isdefined", "w
 # Functions the mod uses that exist (checked on a server) but that no BO2 script
 # calls: Plutonium's own, and some of the engine
 EXTRA = {"replacefunc", "getclientdvar", "setclientdvar", "setclientdvars", "isdedicated",
-         "setgametypesetting", "getcentroid", "magicgrenade"}
+         "setgametypesetting", "getcentroid", "magicgrenade", "beginlocationselection",
+         "actionslotonebuttonpressed", "actionslottwobuttonpressed"}
 
 RE_BLOCK = re.compile(r"/\*.*?\*/", re.S)
 RE_LINE = re.compile(r"//[^\n]*")

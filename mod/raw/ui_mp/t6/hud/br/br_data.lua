@@ -4,7 +4,7 @@
 --   br_hz_on      "1" show / "0" hide the zone panel
 --   br_hz_label   "ZONE CLOSES IN:" ...
 --   br_hz_timer   "seq ms_left ms_total mode" (mode 0 hidden, 1 white, 2 red);
---                 counted down here, so the server sends it once per phase
+--                 counted down by the client, so it is sent once per countdown
 --   br_hz_alive   "ALIVE: 5 / 18"
 --   br_hz_kills   "KILLS: 0" (the player's own)
 --   br_hz_kfmt    "KILLS: #" and br_hz_klist "0 3 0 1 ...": kills of every
@@ -50,13 +50,10 @@ BRHud.RawDvar = function (Name)
 	return ""
 end
 
--- Client dvars outlive the match (and the connection), so a new HUD
--- would show the last match's data until the server sends this one's. The
--- server ends each full send with br_hud_key "<match> <send>"; the value there
--- when the HUD was built (BRHud.BuildKey) is old, any other is this match's.
--- Until then the panels show at once with these defaults instead of waiting.
--- Texts (titles, formats, rarity names) are kept: only the language they are in
--- depends on the player, not on the match.
+-- Client dvars outlive the match and the connection. The server ends each full send with
+-- br_hud_key "<match> <send>": the value there when the HUD was built (BRHud.BuildKey) is the
+-- last match's, any other is this one's. Until it changes the panels show these defaults.
+-- The texts are kept, they do not depend on the match.
 BRHud.BuildKey = nil
 BRHud.MatchDefaults = {
 	br_hz_on = "1",

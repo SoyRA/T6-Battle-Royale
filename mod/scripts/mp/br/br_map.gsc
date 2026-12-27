@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_flow;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  MAP DATA (automatic: the map's spawn points + map center)
-// =====================================================================
 br_initmapdata()
 {
     points = [];
@@ -69,8 +65,8 @@ br_initmapdata()
     level.br_center = center;
     level.br_maxspawnz = maxz;
     level.br_minspawnz = minz;
-    level.br_startradius = maxdist * 1.15 + 400;
-    level.br_traceheight = maxz + 2500;
+    level.br_startradius = maxdist * 1.15 + 400;    // every spawn well inside
+    level.br_traceheight = maxz + 2500;             // the sky, for br_groundpos()
 }
 
 // Picks br_lootcount places for loot among the bots' navigation nodes: they cover
@@ -226,11 +222,9 @@ br_inithazards()
     level.br_testent = spawn( "script_origin", level.br_center );
 }
 
-// Ground where a player can actually walk to, at this exact spot and on the floor
-// pos is on (loot). br_floorpos alone accepts ledges outside the play area. Require
-// a path node (the bots' navigation mesh only covers playable ground) close by
-// and at the same height. Unlike br_walkablepos, the point is not moved to the
-// node.
+// Ground where a player can actually walk to, at this exact spot and on the floor pos is on
+// (loot). br_floorpos alone accepts ledges outside the play area, so this asks for a path node
+// close by, at the same height and connected to the map's spawns (br_nodeconnected).
 br_reachablepos( pos )
 {
     ground = br_floorpos( pos );
@@ -287,7 +281,7 @@ br_roomforitem( pos )
     pos = pos + ( 0, 0, 10 );
     for ( yaw = 0; yaw < 180; yaw = yaw + 45 )
     {
-        end = anglestoforward( ( 0, yaw, 0 ) ) * 27;
+        end = anglestoforward( ( 0, yaw, 0 ) ) * 27;    // half of its length
         if ( br_wallfree( pos, pos + end ) >= 1 && br_wallfree( pos, pos - end ) >= 1 )
             return 1;
     }

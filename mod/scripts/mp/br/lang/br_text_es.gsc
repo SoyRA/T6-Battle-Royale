@@ -2,9 +2,9 @@
 //  Battle Royale T6 - Texts in Spanish (language code "es")
 //  Called by br_initlang() in br_lang.gsc. To add a language, copy this file,
 //  set its code and loc_language values, translate the texts and register it
-//  there (see the comment in br_initlang).
+//  there (see the comment over br_initlang).
 //  Missing keys fall back to English. Plain ASCII in en/es (the Latin font
-//  has no accents); %1 and %2 are filled in by br_ptf().
+//  has no accents); %1 and %2 are filled in by br_fill().
 // =====================================================================
 #include scripts\mp\br\br_lang;
 
@@ -23,7 +23,7 @@ br_text_es()
     br_settext( "es", "alert_left2_t", "Ultimo duelo" );
     br_settext( "es", "alert_left2_l", "Solo quedais dos" );
     br_settext( "es", "crate_name", "^3Caja de suministros" );
-    br_settext( "es", "died_in_zone", "%1 murio en la zona." );
+    br_settext( "es", "died_outside_zone", "%1 murio fuera de la zona." );
     br_settext( "es", "rarity0", "^7Comun" );
     br_settext( "es", "rarity1", "^2Poco comun" );
     br_settext( "es", "rarity2", "^5Raro" );
@@ -113,7 +113,7 @@ br_text_es()
     br_settext( "es", "sb_place", "Puesto" );
     br_settext( "es", "sb_alive", "Vivo" );
     br_settext( "es", "sb_mode", "Batalla campal" );
-    br_settext( "es", "sb_about", "Busca armas y blindaje, no pises la zona roja y sobrevive a todos." );
+    br_settext( "es", "sb_about", "Busca armas y blindaje, no salgas de la zona y sobrevive a todos." );
     br_settext( "es", "deploy_key", "CLIC" );
     br_settext( "es", "deploy_hint", "para elegir donde caer" );
 }

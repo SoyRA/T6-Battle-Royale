@@ -62,6 +62,7 @@ finally {
     Remove-Item $copied -Recurse -Force -ErrorAction SilentlyContinue
 }
 Write-Host "=== [$status] $($Files -join ', ')"
+# The game itself asks for the zm_ scripts, which are not in multiplayer
 Select-String -Path $console -Pattern 'Unresolved|script error|runtime error|COM_ERROR|scripts/mp/|bad syntax|compile|\^1' -ErrorAction SilentlyContinue |
     Where-Object { $_.Line -notmatch 'zm_init|zm_dog_init|zm_scripted' } |
     Select-Object -Unique -First 25 | ForEach-Object { Write-Host "  console: $($_.Line)" }

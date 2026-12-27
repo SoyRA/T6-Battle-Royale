@@ -20,13 +20,10 @@ BRHud.NewPlayerPanel = function (Controller)
 
 	Panel.name = BRHud.Text(Panel, 22, -22, 0, 13, LUI.Alignment.Center)
 
-	-- Spectating: switch player buttons (left and right click, or the bumpers of a
-	-- gamepad; BRHud.UpdateSwitchButtons picks the drawings), pinned to the
-	-- panel's edges, so a long name never moves or covers them. The game's own
-	-- drawings, by the names its key prompts use: the ones of the menus
-	-- (^BBUTTON_MOUSE_LEFT^) do not draw in the HUD.
-	-- Fixed buttons, not key bindings: the game switches with those whatever they are
-	-- bound to, not with the keys that fire and aim.
+	-- Spectating: switch player buttons (BRHud.UpdateSwitchButtons), pinned to the panel's
+	-- edges, so a long name never moves or covers them. Fixed buttons, not key bindings: the game
+	-- switches with those whatever they are bound to. The drawings go by the names of the game's
+	-- key prompts: the ones of the menus (^BBUTTON_MOUSE_LEFT^) do not draw in the HUD.
 	Panel.switch = LUI.UIElement.new()
 	Panel.switch:setLeftRight(true, true, 0, 0)
 	Panel.switch:setTopBottom(true, false, 0, 13)

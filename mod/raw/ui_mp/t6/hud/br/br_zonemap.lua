@@ -1,23 +1,15 @@
--- Battle Royale HUD: the zone on the minimap and on the ESC map. Module of
--- brhud.lua.
--- A red square covers the whole map with a round hole (the zone now), plus a
--- thin line for the next circle. The hole is a br_zone_hole image, the rest of
--- the square plain rects around it, all clipped by a stencil to the map. While
--- the zone closes the hole moves and shrinks smoothly, worked out here from the
--- server's br_zm (see br_hud.gsc).
--- Both maps are made by CoD.Compass.new (compass.lua): the minimap with
--- COMPASS_TYPE_PARTIAL (150x150, centered on the player, turning with the view)
--- and the ESC map (class.lua, CoD.Compass.AddInGameMap) with COMPASS_TYPE_FULL
--- (the whole map image, north up). The minimap's drawing is part of our HUD,
--- over the game's minimap; the ESC map's goes inside the game's map element (see
--- BRHud.HookCompass below).
+-- Battle Royale HUD: the zone on the minimap and on the ESC map. Module of brhud.lua.
+-- A red square covers the whole map with a round hole (the zone now), plus a thin line for the
+-- next circle. The hole is a br_zone_hole image and the rest of the square plain rects around
+-- it, all clipped by a stencil to the map. While the zone closes, the hole moves and shrinks
+-- smoothly, worked out here.
+-- Both maps are made by CoD.Compass.new (compass.lua): the minimap with COMPASS_TYPE_PARTIAL
+-- (150x150, centered on the player, turning with the view) and the ESC map with
+-- COMPASS_TYPE_FULL (the whole map image, north up).
 -- Data:
---   br_zm    "seq mode ms_left ms_total sx sy sr nx ny nr" (server, on each phase)
---   br_mm    "nwx nwy sex sey northyaw": world corners of the map image (server)
---   br_view  "x y yaw": where the player is and looks (br_client.csc)
---   compassMaxRange: world units per minimap height (each map sets its own; 2100
---   on Raid). The engine scales the minimap by height / compassMaxRange, with
---   the player at the center and the view up.
+--   br_zm, br_mm     the zone and the corners of the map image (br_setzonemap, br_hud.gsc)
+--   br_view          "x y yaw": where the player is and looks (br_client.csc)
+--   compassMaxRange  world units per minimap height (each map sets its own; 2100 on Raid)
 
 BRHud.ZoneR, BRHud.ZoneG, BRHud.ZoneB = 0.82, 0.16, 0.13
 BRHud.ZoneAlpha = 0.25

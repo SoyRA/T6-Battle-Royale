@@ -2,9 +2,9 @@
 //  Battle Royale T6 - Texts in English (language code "en")
 //  Called by br_initlang() in br_lang.gsc. To add a language, copy this file,
 //  set its code and loc_language values, translate the texts and register it
-//  there (see the comment in br_initlang).
+//  there (see the comment over br_initlang).
 //  Missing keys fall back to English. Plain ASCII in en/es (the Latin font
-//  has no accents); %1 and %2 are filled in by br_ptf().
+//  has no accents); %1 and %2 are filled in by br_fill().
 // =====================================================================
 #include scripts\mp\br\br_lang;
 
@@ -23,7 +23,7 @@ br_text_en()
     br_settext( "en", "alert_left2_t", "Final duel" );
     br_settext( "en", "alert_left2_l", "Only two of you left" );
     br_settext( "en", "crate_name", "^3Supply crate" );
-    br_settext( "en", "died_in_zone", "%1 died in the storm." );
+    br_settext( "en", "died_outside_zone", "%1 died outside the zone." );
     br_settext( "en", "rarity0", "^7Common" );
     br_settext( "en", "rarity1", "^2Uncommon" );
     br_settext( "en", "rarity2", "^5Rare" );
@@ -113,7 +113,7 @@ br_text_en()
     br_settext( "en", "sb_place", "Place" );
     br_settext( "en", "sb_alive", "Alive" );
     br_settext( "en", "sb_mode", "Battle Royale" );
-    br_settext( "en", "sb_about", "Find weapons and armor, stay out of the red zone and outlive everyone." );
+    br_settext( "en", "sb_about", "Find weapons and armor, stay in the zone and outlive everyone." );
     br_settext( "en", "deploy_key", "CLICK" );
     br_settext( "en", "deploy_hint", "to choose where to land" );
 }

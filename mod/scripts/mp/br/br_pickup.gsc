@@ -1,10 +1,9 @@
 // =====================================================================
-//  Battle Royale T6 - Loot: nearby item detection and pickup
+//  Battle Royale T6 - Loot: finding and picking up items and planted explosives
 //  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  LOOT: detection and pickup
-// =====================================================================
 br_usablesloop()
 {
     self endon( "disconnect" );
@@ -62,7 +58,7 @@ br_usablesloop()
         take = 0;
         if ( usenow && !usewas && !isdefined( self.br_invused ) )
         {
-            // Both at hand: a tap takes the item, holding the key is for the explosive
+            // Both at hand: a tap takes the item, holding the key (0.3 s) is for the explosive
             if ( isdefined( item ) && isdefined( mine ) )
                 presstime = gettime();
             else if ( isdefined( item ) )
@@ -203,10 +199,11 @@ br_finditeminview()
         if ( !isdefined( item ) )
             continue;
         d = distance( self.origin, item.origin );
-        if ( d > 110 )
+        if ( d > 110 )      // reach
             continue;
         dir = vectornormalize( item.origin - eye );
         dot = vectordot( fwd, dir );
+        // In view (37 degrees around the crosshair), or at the feet, wherever they look
         if ( dot < 0.8 && d > 45 )
             continue;
         if ( dot <= bestscore )

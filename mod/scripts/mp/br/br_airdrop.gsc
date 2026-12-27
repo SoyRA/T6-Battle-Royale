@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  AIRDROP
-// =====================================================================
 // at: optional drop point (chat command "airdrop here", br_debug.gsc)
 br_airdrop( at )
 {
@@ -65,7 +61,7 @@ br_airdrop( at )
     objid = maps\mp\gametypes\_gameobjects::getnextobjid();
     objective_add( objid, "active", ground );
     objective_icon( objid, "compass_supply_drop_green" );
-    wait 5;
+    wait 5;     // moveto() does not wait: the time of the fall
     crate stoploopsound();
     crate playsound( "phy_impact_supply" );
     playfx( level.br_fx["impact"], ground );
@@ -118,6 +114,7 @@ br_opencrate( crate )
     if ( isdefined( crate.br_opening ) )
         return;
     crate.br_opening = 1;
+    // 3 s holding the key. The same time in the loop below and for bots (br_botloot)
     self br_sendopening( 3000 );
     self disableweapons();
     ok = 1;

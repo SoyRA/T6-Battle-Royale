@@ -1,11 +1,10 @@
 -- Battle Royale HUD: changes to the game's own HUD (spectator card, card of the
--- player you kill, score box, kill feed). Module of brhud.lua.
+-- player you kill, score box, kill feed, scoreboard, ESC menu). Module of brhud.lua.
 
--- The game's spectator card (a title and the name in a big box, center of the
--- screen). hud.lua requires deadspectate.lua before gametypes/oic.lua, so
--- this runs after it is defined and before the HUD builds it. The menu stays
--- (its events and the player switching are untouched); it is only kept
--- invisible. Our player panel shows the name and the switch buttons instead.
+-- The game's spectator card (a big box in the center of the screen) stays, with its events and
+-- the player switching, but invisible: our player panel shows the name and the switch buttons.
+-- hud.lua requires deadspectate.lua before gametypes/oic.lua, so here it is defined and not
+-- built yet.
 BRHud.HideDeadSpectate = function ()
 	if CoD.DeadSpectate == nil or CoD.DeadSpectate.UpdateVisibility == nil or CoD.DeadSpectate.BROriginalUpdateVisibility ~= nil then
 		return
@@ -22,14 +21,11 @@ BRHud.HideDeadSpectate = function ()
 end
 pcall(BRHud.HideDeadSpectate)
 
--- The card of the player you kill (notificationpopups.lua, PlayerObituaryCallout)
--- slides in at CoD.NotificationPopups.ObitPlayerCallout_Y (360) and would cover
--- the armor row of the player panel. The game reads it each time it shows the
--- card, so raising it here is enough. The card ends about 30 units below the top
--- of the panel; 40 leaves a small gap.
--- While spectating the game puts the card 35 units lower (DisplayCallout checks
--- BIT_SPECTATING_CLIENT), so it is raised 35 more then; the player panel's tick
--- calls this with the spectating state.
+-- The card of the player you kill (notificationpopups.lua, PlayerObituaryCallout) slides in at
+-- CoD.NotificationPopups.ObitPlayerCallout_Y (360) and would cover the armor row of the player
+-- panel. The game reads that value for each card, so raising it is enough: 40 leaves a small
+-- gap. While spectating the game puts the card 35 units lower (DisplayCallout), so it is
+-- raised 35 more; the player panel's tick calls this with the spectating state.
 BRHud.ObitRaise = 40
 BRHud.ObitSpectateRaise = 35
 
@@ -48,9 +44,8 @@ BRHud.RaiseObituaryCard = function (Spectating)
 	Popups.ObitPlayerCallout_Y = Popups.BROriginalObitY - Raise
 end
 
--- The game's score box at the bottom left (scorebottomleft.lua) is replaced by
--- an empty element in dm, to make room for the kill feed: hud.lua calls
--- LUI.createMenu.ScoreBottomLeft(controller) after this file is loaded.
+-- The game's score box (scorebottomleft.lua) is an empty element in dm, to make room for the
+-- kill feed. hud.lua creates it after this file is loaded.
 BRHud.HideScoreBottomLeft = function ()
 	if LUI.createMenu.ScoreBottomLeft == nil or BRHud.BROriginalScoreBottomLeft ~= nil then
 		return
@@ -66,12 +61,10 @@ BRHud.HideScoreBottomLeft = function ()
 end
 pcall(BRHud.HideScoreBottomLeft)
 
--- The kill feed is the engine's game message window 0: gamemessages.lua
--- (AddObituaryWindow) makes a plain element, calls setupGameMessages(0) on it
--- and never sets its rect, so the engine uses the whole safe area. We catch that
--- element and give it a rect at the bottom left: left edge on the minimap's,
--- bottom edge on the player panel's (the engine stacks the lines up from the
--- bottom of the rect).
+-- The kill feed is the engine's game message window 0: gamemessages.lua (AddObituaryWindow)
+-- calls setupGameMessages(0) on a plain element and never sets its rect. We catch that element
+-- and put it at the bottom left: left edge on the minimap's, bottom edge on the player
+-- panel's (the engine stacks the lines up from the bottom).
 BRHud.FeedWidth = 437
 BRHud.FeedHeight = 250
 -- The lines' text ends above the bottom of the rect: 18 units lower lines the
@@ -100,12 +93,10 @@ BRHud.HookFeedWindow = function ()
 end
 pcall(BRHud.HookFeedWindow)
 
--- TAB scoreboard (scoreboard.lua): its first column has the points that sort it,
--- the place upside down (br_placementscore). Each row shows the place instead, or
--- "Alive", and the column's title says so. The mode's name goes in the header, in
--- place of the game's "Free-For-All". The game fills the rows with
--- CoD.ScoreboardRow.setClient, which we wrap when the HUD is built: scoreboard.lua
--- may load after this file.
+-- TAB scoreboard (scoreboard.lua): its first column has the points that sort it, the place
+-- upside down (br_placementscore). Each row shows the place instead, or "Alive", and the titles
+-- of the column and of the mode are ours. CoD.ScoreboardRow.setClient fills the rows: we wrap it
+-- when the HUD is built, because scoreboard.lua may load after this file.
 BRHud.SetRowPlace = function (Row)
 	local Parts = BRHud.Split(BRHud.Dvar("br_sb"), "|")
 	if Row.clientNum == nil or Parts[3] == nil or Row.columns == nil or Row.columns[1] == nil then

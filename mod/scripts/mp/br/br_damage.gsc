@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  DAMAGE / DEATH / END
-// =====================================================================
 br_onplayerdamage( einflictor, eattacker, idamage, idflags, smeansofdeath, sweapon, vpoint, vdir, shitloc, psoffsettime )
 {
     // br_dmgtest (br_tests.gsc): the test bots log every hit and take no damage
@@ -94,7 +90,7 @@ br_reducedamage( einflictor, eattacker, idamage, smeansofdeath, sweapon )
         return level.br_hatchetdamage;
     if ( isdefined( level.br_explosives[sweapon] ) && smeansofdeath != "MOD_IMPACT" )
     {
-        // The game's centre..edge (linear with distance) onto ours
+        // The game's center..edge (linear with distance) onto ours
         e = level.br_explosives[sweapon];
         flak = self hasperk( "specialty_flakjacket" ) && !( isdefined( einflictor ) && self maps\mp\gametypes\_class::grenadestuck( einflictor ) );
         raw = idamage;
@@ -182,15 +178,13 @@ br_onplayerkilled( einflictor, attacker, idamage, smeansofdeath, sweapon, vdir, 
     br_updatealivecount();
 
     // No placement or "spectating" text on death, on purpose. The place still
-    // goes to the end screen (br_place).
+    // goes to the scoreboard and the end screen (br_place).
     bystorm = !( isdefined( attacker ) && isplayer( attacker ) ) && isdefined( self.br_lastdmgstorm ) && gettime() - self.br_lastdmgstorm < 1500;
-    // Only storm deaths get our line: br_obituary suppresses the game's one for
-    // them. Any other death already has the game's kill feed line (killer,
-    // weapon, victim), and the alive count is on the HUD.
+    // Only storm deaths need our line: br_obituary leaves out the game's one
     if ( bystorm )
     {
         foreach ( p in level.players )
-            p iprintln( p br_ptf( "died_in_zone", self.name, level.br_alive.size ) );
+            p iprintln( p br_ptf( "died_outside_zone", self.name, level.br_alive.size ) );
     }
 
     self br_dialog( "mission_fail" );
@@ -255,7 +249,7 @@ br_endgame( winner )
     if ( isdefined( winner ) )
         winner.br_place = 1;
     br_setplacementscores();
-    wait 2;
+    wait 2;     // the last kill stays in view before the end screen
     // Our HUD hides on the same frame as the game's: endgame() sets GAME_ENDED
     // and the LUI panels hide with it
     br_hideallhud();
@@ -339,10 +333,8 @@ br_isintop( players, topn )
     return isdefined( players[0] ) && self == players[0];
 }
 
-// BO2's FFA lists 1st/2nd/3rd by points, which come from kills, so a player who
-// died early could end up 2nd. Here the points (pointstowin) are the battle
-// royale placement: 1st = br_startcount, last = 1. The players still alive share
-// the top value; late joiners and the lobby get 0.
+// The points (pointstowin) are the placement, not the kills: 1st = br_startcount, last = 1.
+// The players still alive share the top value; late joiners and the lobby get 0.
 br_placementscore()
 {
     if ( isdefined( self.br_place ) )
@@ -352,11 +344,9 @@ br_placementscore()
     return 0;
 }
 
-// FFA placement (1st/2nd/3rd and the scoreboard order) sorts by pointstowin,
-// the scoreboard's points column, not by score. Set it directly:
-// setpointstowin() would also check the score limit. Called with every alive
-// count change (start, deaths, disconnects), so the TAB scoreboard is sorted by
-// placement during the match too; it overwrites the +1 a kill gives in dm.gsc.
+// The FFA order (1st/2nd/3rd and the scoreboard) comes from pointstowin. Set directly, as
+// setpointstowin() would also check the score limit, and with every change of the alive
+// count, which also overwrites the +1 a kill gives in dm.gsc.
 br_refreshplacement()
 {
     line = "";
@@ -391,10 +381,9 @@ br_setplacementscores()
     br_log( "endscreen" + top );
 }
 
-// Replacement of maps\mp\gametypes\_globallogic_player::playerkilled_obituary
-// (set in _br.gsc). A storm death gets no line from the game (it would be
-// a generic error text); br_onplayerkilled prints "<name> died in the storm" to
-// everyone instead. Any other death: what BO2's function does in free-for-all.
+// Replacement of maps\mp\gametypes\_globallogic_player::playerkilled_obituary (set in
+// _br.gsc). A storm death gets no line from the game; br_onplayerkilled prints the mod's own
+// (died_outside_zone) to everyone. Any other death: what BO2's function does in free-for-all.
 br_obituary( attacker, einflictor, sweapon, smeansofdeath )
 {
     if ( isdefined( self.br_stormdamage ) )

@@ -27,13 +27,12 @@ The screenshots are from a game in Spanish; the mod is also in English.
 - **Supply drops** with armor, a medkit and a legendary weapon.
 - **Its own HUD:** zone timer, players alive, kills, health, armor, medkits and alerts.
 - **Reduced damage**, so fights last longer than in the normal game.
-- **Bots** that loot, heal and run from the zone. Also works with [Bot Warfare](#bots).
+- **Bots** that loot, heal and stay in the zone. Also works with [Bot Warfare](#bots).
 - **English and Spanish.** Every player sees the language of their game.
 - No XP, ranks or unlocks by default, so your statistics stay as they are.
 
-Tested with Plutonium r5369 (oldstable): whole matches with bots on Raid, Nuketown 2025, Aftermath, Cargo,
-Drone and Studio, and the landing points and loot of all 31 maps. The fullest match so far had 2 people
-and 16 bots.
+Tested with Plutonium r5417: whole matches with bots on all 31 maps, and their landing points and loot. The
+fullest match so far had 2 people and 16 bots.
 
 ## How to play
 
@@ -68,9 +67,7 @@ the game downloads the mod by itself.
    there). You should have `...\storage\t6\mods\mp_br\mod.ff`.
 3. Open Plutonium T6 multiplayer, go to **Mods** and load **Battle Royale**.
 4. Create a private match, choose **Free-for-All** and a map, and start.
-5. To play with bots, type `spawnbot 6` in the console (6 is how many) during the countdown of the
-   start. Do it before the deploy map opens, because the console does not open on top of it. More in
-   [Bots](#bots).
+5. To play with bots, see [Bots](#bots).
 
 The mod sets the rules of the match (one life, no time or score limit...), so the options of the game
 mode do not matter. It needs 2 players to start, and bots count. The friends who join you need the
@@ -108,9 +105,8 @@ First set up a normal server with the
 Load the mod only with `fs_game`. To play with bots, see [Bots](#bots).
 
 > [!WARNING]
-> Use the mod only on a server that plays nothing but Battle Royale. It replaces Free-for-All, and it is not
-> meant for the other game modes: Battle Royale does not start in them, but the mod is still loaded and some
-> of its changes to the game's HUD can stay. For other modes, use another server without the mod.
+> Use the mod only on a server that plays nothing but Battle Royale. It replaces Free-for-All, and in the
+> other game modes some of its changes to the game's HUD can stay. For those, use another server without it.
 
 #### With your own configuration
 
@@ -129,11 +125,12 @@ name, password, rcon and log settings do not affect the mod. Check these:
 ### Bots
 
 The mod works with the game's own bots and with
-[Bot Warfare](https://github.com/ineedbots/t6_bot_warfare). In both cases they loot, fight and run from the
+[Bot Warfare](https://github.com/ineedbots/t6_bot_warfare). In both cases they loot, fight and stay in the
 zone.
 
-- **The game's bots:** type `spawnbot 6` in the console (6 is how many) during the countdown of the start.
-  They leave when the match ends, so type it again in the next one. It does not work from a configuration file.
+- **The game's bots:** type `spawnbot 6` in the console (6 is how many) during the countdown of the start,
+  before the deploy map opens. They leave when the match ends, so type it again in the next one. It does not
+  work from a configuration file.
 - **Bot Warfare** (tested with 1.2.0 on a dedicated server): install it as its page says. It can add the bots
   by itself in every match, from the server's configuration:
 
@@ -147,8 +144,7 @@ zone.
   own while the server is empty.
 
   Do not use `bots_team spectator` with `bots_team_force 1`: the bots die before landing and the match never
-  starts. The other team settings change nothing, because there are no teams. The difficulty of the bots is
-  the one of Bot Warfare (`bots_skill`).
+  starts. Their difficulty is the one of Bot Warfare (`bots_skill`).
 
 ## Settings
 
@@ -171,7 +167,7 @@ Server dvars. Set them in the server's configuration, or in the console before s
 | `br_itemicons` | `8` | Item markers each player sees at once, `0` for none |
 | `br_itemiconrange` | `400` | Distance at which the markers show (40 units are about 1 m) |
 | `br_camo_uncommon`, `br_camo_rare`, `br_camo_epic`, `br_camo_legendary` | `0`, `0`, `0`, `15` | Camo of the weapons of each rarity (`15` is gold) |
-| `br_debug` | `0` | `1` turns on the chat commands for testing (listed in `br_debug.gsc`). On a dedicated server **anyone** can use them. It also sets `developer`, `developer_script` and `lui_developer` to `1` in the players' games until they close them |
+| `br_debug` | `0` | `1` turns on the chat commands for testing (listed in `br_debug.gsc`). On a dedicated server **anyone** can use them. It also turns on `developer`, `developer_script` and `lui_developer` in the players' games until they close them |
 
 ## Troubleshooting
 
@@ -204,9 +200,9 @@ game is with `-GameDir`, or once with the `BO2_DIR` environment variable. In Pow
 | `mod\scripts\mp` | Server scripts (GSC): `_br.gsc` and one module per topic in `br\` |
 | `mod\raw`, `mod\zone_source` | HUD (LUI: `brhud.lua` and one module per topic in `br\`), materials and images of `mod.ff` |
 | `mod\iwd` | Client script (CSC) |
-| `mod\art` | Sources of the images (SVG), `build_images.py`, which converts them to `.iwi`, and `build_models.py`, which makes the armor and medkit models and the material of the zone wall |
+| `mod\art` | Sources of the images (SVG) and the scripts that make the images and the armor and medkit models |
 | `server` | Example configuration of a dedicated server |
-| `tools` | Build and test scripts, and `make_wall.py`, which makes the models of the zone wall on every build |
+| `tools` | Build and test scripts |
 
 To add a language, copy `mod\scripts\mp\br\lang\br_text_en.gsc`, translate it and register it in
 `br_lang.gsc`, where the steps are. The rules of the match are in `br_rules.gsc` for private matches and
@@ -240,8 +236,8 @@ with bots and read the logs. SoyRA decided what the mod had to be, played the te
 
 [MIT](LICENSE). It covers the code, the images and the models (armor, medkit and zone wall) of this repository,
 which has no game files: the other models, sounds and weapons are used by name. The built `mod.ff` also
-carries four small shader sets of the game, which OpenAssetTools adds because the images and models need them. The screenshots in `docs\img` show content of the
-game, which belongs to its owners and is not under this license.
+carries four small shader sets of the game, which OpenAssetTools adds for the images and models. The
+screenshots in `docs\img` show content of the game, which belongs to its owners and is not under this license.
 
 This is a fan project, not affiliated with or endorsed by Activision, Treyarch or Plutonium. Call of Duty
 is a trademark of Activision.

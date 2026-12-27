@@ -1,10 +1,9 @@
 // =====================================================================
-//  Battle Royale T6 - Inventory: weapons, ammo, attachments, perks, medkits
+//  Battle Royale T6 - Inventory: weapons, ammo, attachments, perks, throwables, medkits
 //  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  INVENTORY
-// =====================================================================
 br_weaponbase( weapon )
 {
     toks = strtok( weapon, "+" );
@@ -57,10 +53,9 @@ br_slotof( weapon )
     return -1;
 }
 
-// Same base and same attachments, in any order. The engine keeps attachments in
-// its own order (scar_mp+silencer+reflex is held as scar_mp+reflex+silencer), so
-// comparing getcurrentweapon() with the slot's name is not enough: a pickup would
-// replace slot 0 instead of the weapon in hand.
+// Same base and same attachments, in any order: the engine keeps them in its own order
+// (scar_mp+silencer+reflex is held as scar_mp+reflex+silencer), so the name of a slot and
+// the one of the weapon in hand can differ.
 br_sameweapon( a, b )
 {
     if ( a == b )
@@ -107,10 +102,8 @@ br_giveweapon( weapon, rarity, clip, stock )
             self.br_slots[i] = undefined;
         }
     }
-    // The same weapon again (same name, so same attachments): giveweapon would
-    // not add a second one and both slots would point to it. The one held is
-    // dropped (with its rarity and ammo) and the new one takes its slot, so a
-    // common copy never silently replaces a legendary.
+    // The same weapon again, with the same attachments: giveweapon would not add a second
+    // one. The one held is dropped, with its rarity and ammo, and the new one takes its slot.
     same = self br_slotof( weapon );
     if ( same >= 0 )
         self br_dropweapon( weapon );
@@ -489,13 +482,10 @@ br_heldthrowable( weapon )
     return undefined;
 }
 
-// Lethal on the lethal key and tactical on the tactical key, whatever the
-// pickup order. Setting the offhand classes is not enough: the engine can still
-// swap the keys. So every pickup rebuilds both slots the way _class.gsc gives a
-// loadout: lethal first (class, give, switchtooffhand), then the tactical
-// (class, give). _class.gsc always gives a lethal, even when the class has none
-// (a frag); without one the engine can put the tactical on the lethal key. So
-// with no lethal an empty frag holds that slot.
+// Lethal on the lethal key and tactical on the tactical key, whatever the pickup order.
+// Setting the offhand classes is not enough, the engine can still swap the keys: every pickup
+// rebuilds both slots the way _class.gsc gives a loadout, lethal first. With no lethal, an
+// empty frag holds that slot.
 br_setoffhands( lethal, lcount, tactical, tcount )
 {
     foreach ( w, name in level.br_lethals )
@@ -562,11 +552,10 @@ br_dropthrowable( weapon )
         br_tossitem( br_spawnthrowableitem( self.origin + ( 0, 0, 30 ), weapon, n ) );
 }
 
-// The inventory: a list with the attachments of the weapon in hand, to take them
-// off without stopping. [{+actionslot 2}] (previous scorestreak) opens and closes
-// it, [{+actionslot 1}] (next scorestreak) moves to the next one and [{+activate}]
-// drops the chosen one; meanwhile that key does not pick items up
-// (br_usablesloop). The client draws it (br_inv).
+// The inventory: a list with the attachments of the weapon in hand, to take them off without
+// stopping. [{+actionslot 2}] opens and closes it, [{+actionslot 1}] moves to the next one and
+// [{+activate}] drops it; meanwhile that key does not pick items up (br_usablesloop). The
+// client draws it (br_inv).
 br_inventoryloop()
 {
     self endon( "disconnect" );
@@ -714,7 +703,7 @@ br_healloop()
         if ( self.health >= level.br_maxhealth )
         {
             self br_notice( "health_full" );
-            wait 0.5;
+            wait 0.5;       // the key is still down: not a notice on every frame
             continue;
         }
         self br_usemedkit();

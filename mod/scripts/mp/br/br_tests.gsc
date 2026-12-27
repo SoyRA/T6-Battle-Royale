@@ -27,11 +27,11 @@
 //    br_dumpmap 1         map data for tools/draw_map.py
 //    br_bottrace 1        what drives each bot, twice a second
 //    br_itemiconsbots 1   bots get the item markers too
+//    br_rules 1           the rules of a private match on a dedicated server (br_rules.gsc)
 //  Results go to games_mp.log ("BR;..."). tools/compile_test.ps1 runs them.
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -189,13 +189,6 @@ br_statswatch()
     }
 }
 
-br_str( v )
-{
-    if ( !isdefined( v ) )
-        return "undefined";
-    return "" + v;
-}
-
 // =====================================================================
 //  INVENTORY
 // =====================================================================
@@ -292,6 +285,7 @@ br_selftest()
 br_swaptest()
 {
     self endon( "disconnect" );
+    self enableinvulnerability();   // another bot may shoot it
     wait 2;
     orders = [];
     orders[0] = "silencer reflex";
@@ -1084,6 +1078,7 @@ br_bloodtest()
     bloods = strtok( "0 0 0.25 0.25 0.9 0.9 0.25 0 0.9 0 0", " " );
     foreach ( i, h in healths )
     {
+        bot.br_sticks = 0;      // it would use a medkit in the middle
         bot.health = int( h );
         wait 0.3;
         if ( bot.br_blood != float( bloods[i] ) )
@@ -1271,9 +1266,9 @@ br_circletest()
     br_log( "circletest;done" );
 }
 
-// Can a player stand and walk to this exact place, on any floor?
-// Clicks on and around every floor of the map: how many land on the very point, how far
-// the others do, and how far all of them did when they went to the nearest node
+// Clicks on and around every floor of the map: how many land on the very point ("exact"),
+// how far from it they land on average ("moved") and how far they would if all of them went
+// to the nearest node ("node"). Ends with "deploytest;done".
 br_deploytest()
 {
     level endon( "game_ended" );
@@ -1285,11 +1280,11 @@ br_deploytest()
     exact = 0;
     bad = 0;
     moved = 0;
-    before = 0;
+    nodemoved = 0;
     foreach ( f in level.br_floors )
     {
         click = f + ( randomintrange( -90, 91 ), randomintrange( -90, 91 ), 0 );
-        old = br_walkablepos( click );
+        node = br_walkablepos( click );
         pos = br_deploypos( click );
         clicks++;
         if ( !isdefined( pos ) )
@@ -1300,8 +1295,8 @@ br_deploytest()
             if ( d < 1 )
                 exact++;
             moved += d;
-            if ( isdefined( old ) )
-                before += distance2d( old, click );
+            if ( isdefined( node ) )
+                nodemoved += distance2d( node, click );
             if ( !br_connected( pos ) || !br_checkground( pos, 60, 20 ) )
             {
                 bad++;
@@ -1311,9 +1306,10 @@ br_deploytest()
         wait 0.05;
     }
     landed = max( clicks - none, 1 );
-    br_log( "deploytest;done;clicks=" + clicks + ";none=" + none + ";exact=" + exact + ";bad=" + bad + ";moved=" + int( moved / landed ) + ";before=" + int( before / landed ) );
+    br_log( "deploytest;done;clicks=" + clicks + ";none=" + none + ";exact=" + exact + ";bad=" + bad + ";moved=" + int( moved / landed ) + ";node=" + int( nodemoved / landed ) );
 }
 
+// Can a player stand and walk to this exact place, on any floor?
 br_circleground( pos )
 {
     foreach ( f in level.br_floors )
@@ -1339,10 +1335,10 @@ br_circlecell( pos )
     return "" + int( ( pos[0] - level.br_center[0] ) / side + 100 ) + "," + int( ( pos[1] - level.br_center[1] ) / side + 100 );
 }
 
-// Writes to the log every place where a player or a supply drop can land (always
-// on a navigation node) and where loot can appear, to draw them over the minimap
-// (tools/draw_map.py). Two separate checks tell whether each one is in the play
-// area:
+// Writes to the log every navigation node where a player or a supply drop can land (a
+// click can also land between them, br_deploypos) and every place where loot can
+// appear, to draw them over the minimap (tools/draw_map.py). Two separate checks tell
+// whether each one is in the play area:
 //   to, from  the bots' navigation finds a path to / from the map's spawns
 //   walk      the place was reached by br_dumpwalk, which does not use the nodes
 br_dumpmap()
@@ -1367,7 +1363,6 @@ br_dumpmap()
     refs = br_farspawns( 4 );
     nodes = getallnodes();
     paths = 0;
-    done = 0;
     foreach ( n in nodes )
     {
         if ( n.type != "Path" )
@@ -1747,7 +1742,7 @@ br_dmgtest()
 // and 40 m to the torso and at 10 m to the head, without armor and with all of it. Every
 // hit goes through the whole br_onplayerdamage and takes real health; only the last one
 // is held back, so that the match goes on. At the end, one real death.
-// "killtest;gun;rarity;metres;tag;armor;shots;armor left;hits of each shot;body part"
+// "killtest;gun;rarity;meters;tag;armor;shots;armor left;hits of each shot;body part"
 br_killtest( a, b, spot, dir, maxm, part )
 {
     b.br_dmgtest = undefined;
@@ -1847,7 +1842,7 @@ br_dmgtestfire( a, b, w, tag, d, dir, ad, pause )
     level.br_dmgtestshot = w + ";" + d + ";" + tag;
     // The shooter stands 1.5 m to the side of where the bullet starts (damage
     // falloff may use its position), never in the line of fire: its body there
-    // from the previous shot took damage off the bullet (penetration).
+    // from the previous shot would take damage off the bullet (penetration).
     // ad: put the shooter at another distance (to tell which one counts)
     if ( !isdefined( ad ) )
         ad = d;

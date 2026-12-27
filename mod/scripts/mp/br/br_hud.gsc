@@ -1,10 +1,9 @@
 // =====================================================================
-//  Battle Royale T6 - Server HUD and per-player HUD
+//  Battle Royale T6 - HUD: data for the client's HUD, blood, item markers
 //  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  HUD
-// =====================================================================
 br_createserverhud()
 {
     // The zone panel is drawn by the client (LUI, br_zonepanel.lua in
@@ -136,14 +132,11 @@ br_minimapcorners()
     return s;
 }
 
-// Player panel, medkit and inventory slots (LUI): health, armor, medkits, the
-// rarity of the weapon in hand and its attachments of every player by client
-// number ("h a m r n h a m r n ...", r -1 when the weapon has none), so a
-// spectator sees the player being watched. A living player only gets its own
-// numbers and zeros for the rest: client dvars can be read in the console, and
-// the health of the others is an advantage.
-// Polled, so every change (damage, medkit, armor, storm, spawn) gets sent
-// without hooking each one; only sent when it changes.
+// Player panel, medkit and inventory slots (LUI): health, armor, medkits, rarity of the
+// weapon in hand (-1 for none) and its attachments of every player by client number
+// ("h a m r n h a m r n ..."), for the spectators. A living player only gets its own: client
+// dvars can be read in the console, and the health of the others is an advantage.
+// Polled, so nothing has to hook every change; only sent when it changes.
 br_hploop()
 {
     level endon( "game_ended" );
@@ -253,8 +246,7 @@ br_createlanghud()
 br_hzinit()
 {
     self endon( "disconnect" );
-    // Client dvars sent during the connection can be lost, and the HUD shows
-    // defaults until the first send arrives: send at once and again a few
+    // Client dvars sent during the connection can be lost: send at once and again a few
     // times, so a lost one costs half a second
     waits = [];
     waits[0] = 0.05;
@@ -387,10 +379,8 @@ br_refreshlanghud()
     self br_sendzonetimer();
     self br_sendzonemap();
     self setclientdvar( "br_mm", level.br_mapcorners );
-    // Client dvars outlive the connection: a notice left on when the server
-    // stopped (outside the zone, the pickup prompt) would show again on the
-    // next join, before the match. The storm and pickup loops send them
-    // again if needed.
+    // Client dvars outlive the connection: a notice left on when the server stopped would show
+    // again on the next join. The storm and pickup loops send them again if needed.
     self setclientdvars( "br_out", "", "br_hint", "" );
     self br_sendinventory();
     self br_sendplacesto( br_placelist() );

@@ -3,8 +3,8 @@
 Usage: python draw_map.py <map dump log> <radar frame png> <out png> [S cx cy]
 
 The dump comes from `br_dumpmap 1` (lines "BR;map;..."). The radar frame is
-a screenshot of the in-game map view (killstreak location selector); S is the
-side in pixels of the minimap square on that screenshot and cx, cy its centre.
+a screenshot of the deploy map; S is the side in pixels of the map square on
+that screenshot and cx, cy its center.
 Needs ffmpeg on PATH.
 """
 import os, re, shutil, subprocess, sys, tempfile
@@ -32,9 +32,6 @@ def to_px(p):
     return (CX + ((wy - p[1]) / side - 0.5) * S - x0,
             CY + ((nx - p[0]) / side - 0.5) * S - y0)
 
-spawnset = {(round(p[0]), round(p[1])) for p in spawns}
-extra = [p for p in loot if (round(p[0]), round(p[1])) not in spawnset]
-
 f = [f'crop={int(S)}:{int(S)}:{x0}:{y0}']
 def box(x, y, r, col):
     f.append(f'drawbox=x={x - r - 2:.0f}:y={y - r - 2:.0f}:w={2 * r + 4}:h={2 * r + 4}:color=black:t=fill')
@@ -42,14 +39,14 @@ def box(x, y, r, col):
 for p in drops:
     x, y = to_px(p)
     f.append(f'drawbox=x={x - 4:.0f}:y={y - 4:.0f}:w=8:h=8:color=0x50FF50@0.9:t=fill')
-for p in extra:
+for p in loot:
     box(*to_px(p), 5, '0xFFBE28')
 for p in spawns:
     box(*to_px(p), 7, '0x3CC8FF')
 
 tmp = tempfile.mkdtemp()
-texts = [('0x3CC8FF', f'Map spawn = loot + landing ({len(spawns)})'),
-         ('0xFFBE28', f'Extra loot point, random ({len(extra)})')]
+texts = [('0x3CC8FF', f'Spawn point of the map ({len(spawns)})'),
+         ('0xFFBE28', f'Place with loot, random ({len(loot)})')]
 if drops:
     texts.append(('0x50FF50', f'Players and supply drops can land here ({len(drops)})'))
 f.append(f'drawbox=x=6:y=6:w=560:h={16 + 34 * len(texts)}:color=black@0.8:t=fill')
@@ -63,4 +60,4 @@ shutil.copy(os.path.join(os.environ.get('WINDIR', 'C:/Windows'), 'Fonts', 'arial
 open(os.path.join(tmp, 'filter.txt'), 'w', encoding='utf-8').write(',\n'.join(f))
 subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', os.path.abspath(frame), '-/filter_complex', 'filter.txt',
                 os.path.abspath(out)], check=True, cwd=tmp)
-print('spawns', len(spawns), 'extra loot', len(extra), 'loot total', len(loot))
+print('spawns', len(spawns), 'loot', len(loot), 'landing', len(drops))

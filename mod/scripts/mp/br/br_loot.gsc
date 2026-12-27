@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  LOOT: spawning
-// =====================================================================
 br_spawnallloot()
 {
     wait 0.1;
@@ -35,8 +31,10 @@ br_spawnallloot()
     for ( i = 0; i < count; i++ )
     {
         br_spawnrandomloot( points[i] );
+        // 40% of the places have a second item
         if ( randomint( 100 ) < 40 )
             br_spawnrandomloot( points[i] );
+        // Spread over several frames: every item needs many traces to find its spot
         if ( i % 5 == 0 )
             wait 0.05;
     }
@@ -60,6 +58,7 @@ br_spawnrandomloot( point )
     if ( !isdefined( pos ) )
         pos = point;
 
+    // Out of 100: weapon 32, ammo 12, armor 16, medkit 16, perk 8, attachment 8, grenade 8
     r = randomint( 100 );
     if ( r < 32 )
     {
@@ -103,6 +102,7 @@ br_spawnrandomloot( point )
     }
 }
 
+// Out of 100: common 46, uncommon 25, rare 15, epic 10, legendary 4
 br_rollrarity()
 {
     r = randomint( 100 );
@@ -195,6 +195,7 @@ br_pushout( item )
     {
         free = br_wallfree( ends[0], ends[i], item );
         if ( free < 1 )
+            // The part inside the wall and a bit more, so that it does not touch it
             shift = shift - ( ends[i] - ends[0] ) * ( 1.05 - free );
     }
     shift = ( shift[0], shift[1], 0 );

@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,9 +20,6 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// =====================================================================
-//  STORM / CIRCLE
-// =====================================================================
 br_stormflow()
 {
     level endon( "game_ended" );
@@ -232,7 +228,8 @@ br_wallshrink( center, radius, nextcenter, nextradius, time )
     {
         now = radius + ( nextradius - radius ) * done / time;
         i = br_wallindex( now );
-        // Until this model has to give way to the next one, or the end
+        // Until this model has to give way to the next one (rounded up to a whole frame,
+        // 0.05 s), or the end
         until = time;
         if ( i * 180 > nextradius )
             until = int( ( radius - i * 180 ) / ( radius - nextradius ) * time * 20 + 1 ) / 20;
@@ -306,7 +303,7 @@ br_stormplayerloop()
             }
             // Heartbeat on every storm hit, not only when leaving the zone
             self playlocalsound( "mpl_player_heartbeat" );
-            self br_sendoutside( int( d / 39.37 ) );
+            self br_sendoutside( int( d / 39.37 ) );    // in meters
             // Damage per second by phase (level.br_stormdmg). The engine scales
             // it x1.25 because playermaxhealth is 125.
             dmg = level.br_stormdmg[level.br_stormphase];
@@ -355,19 +352,17 @@ br_stormtick()
     }
 }
 
-// Applies storm damage, credited to a map trigger_hurt (see br_stormattacker).
-// The kill feed line of a storm death is replaced by br_obituary (br_damage.gsc),
-// which knows it by self.br_stormdamage.
+// Storm damage, credited to br_stormattacker(). br_obituary knows a storm death by
+// self.br_stormdamage.
 br_stormhit( dmg )
 {
     hazard = br_stormattacker();
     self dodamage( dmg, self.origin, hazard, hazard, "none", "MOD_TRIGGER_HURT", 0, "none" );
 }
 
-// Entity credited with storm damage: dodamage() with an undefined attacker plus
-// a means of death applies no damage at all. BO2's own map hazards (lava,
-// gondola, water) pass the hazard trigger as attacker; do the same with one of
-// the map's trigger_hurt entities, or a script_origin if the map has none.
+// dodamage() with an undefined attacker plus a means of death applies no damage at all. BO2's
+// own map hazards pass their trigger, so this is one of the map's trigger_hurt entities, or
+// a script_origin if the map has none.
 br_stormattacker()
 {
     if ( isdefined( level.br_stormhazard ) )

@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -77,11 +76,9 @@ br_botthink()
             continue;
         }
 
-        // 4) Loot. BO2's own goals (enemy_patrol, cover, flee: priority 2-4) win
-        // over a priority 2 loot goal, even without a visible enemy: an unarmed
-        // bot could spend the whole match without a weapon, or two of them stand
-        // facing each other across a counter. So the unarmed drop the chase and
-        // loot at priority 4, unless an enemy is within knife reach.
+        // 4) Loot. BO2's own goals (enemy_patrol, cover, flee: priority 2-4) win over a
+        // priority 2 loot goal, even without a visible enemy, and a bot could spend the whole
+        // match unarmed. So the unarmed loot at priority 4, unless an enemy is within knife reach.
         self.br_botlootprio = 2;
         knife = self br_bothasenemy() && distance( self.origin, self.bot.threat.entity.origin ) <= 150;
         if ( !knife && ( !self br_botarmed() || self br_bothasenemy() ) )
@@ -105,8 +102,8 @@ br_bothasenemy()
 }
 
 // With no weapon, BO2's AI chases whoever the bot sees, knife in hand, and asks for it
-// again on every frame. Between that and our goal (the zone, or a weapon) the bot stood
-// still for up to half a minute. Out of knife reach, it forgets that enemy for a while.
+// again on every frame. Between that and our goal (the zone, or a weapon) the bot would
+// stand still for up to half a minute. Out of knife reach, it forgets that enemy for a while.
 br_botforgetenemy()
 {
     if ( !self br_bothasenemy() || distance( self.origin, self.bot.threat.entity.origin ) <= 150 )
@@ -143,7 +140,7 @@ br_botzone()
     }
     d = distance2d( self.origin, center );
     // Start walking in beyond 85% of the radius and keep going until 60%:
-    // a single threshold made bots stop right at the edge and step out again
+    // with a single threshold bots stop right at the edge and step out again
     limit = radius * 0.85;
     if ( isdefined( self.br_botzonetime ) )
         limit = radius * 0.6;
@@ -265,6 +262,7 @@ br_botloot()
         self br_botstoproam();
         self.br_bottarget = item;
         item.br_botclaim = self;     // other bots leave it alone; humans do not care
+        // Time to walk there at 150 units per second, and 8 s more
         self.br_botdeadline = gettime() + 8000 + int( distance( self.origin, item.origin ) / 150 * 1000 );
         self.br_botstartpos = self.origin;
         self.br_botretries = 0;
@@ -288,8 +286,8 @@ br_botloot()
     if ( distance( self.origin, item.origin ) > 100 )
     {
         // The engine drops a goal it finds no path to, sometimes only from where the bot
-        // was. Ask for it again a few times, then leave the item: the bot used to stand
-        // there until the deadline.
+        // was. Ask for it again a few times, then leave the item, or the bot would
+        // stand there until the deadline.
         if ( !self hasgoal( "br_loot" ) )
         {
             self.br_botretries++;
@@ -303,7 +301,7 @@ br_botloot()
 
     if ( item.br_type == "crate" )
     {
-        // Hold use for the whole opening time, standing still
+        // Hold use a bit longer than the opening takes (3 s, br_opencrate), standing still
         self addgoal( self.origin, 24, 4, "br_loot" );
         self pressusebutton( 3.5 );
         self br_pickup( item );

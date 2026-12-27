@@ -4,7 +4,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;
@@ -21,13 +20,11 @@
 #include scripts\mp\br\br_debug;
 #include scripts\mp\br\br_tests;
 
-// Every player gets the texts in their own game language. br_detectlang() reads
-// the client dvar loc_language (the game's language setting, 0-15) with
-// getclientdvar; no LUI is needed for it. Until a player answers (and for bots)
-// the server default br_lang is used ("en" by default).
-// Adding a language: write scripts/mp/br/lang/br_text_<code>.gsc (copy of
-// br_text_en.gsc, with the loc_language values it covers) and add its line
-// below. Keys it lacks, and loc_language values no file claims, use English.
+// Every player gets the texts in their own game language: br_detectlang() reads the client
+// dvar loc_language. Until a player answers, and for bots, it is the one in br_lang.
+// To add a language, write scripts/mp/br/lang/br_text_<code>.gsc (a copy of br_text_en.gsc,
+// with the loc_language values it covers) and add its line below. Keys it lacks, and values
+// no file claims, use English.
 //
 // loc_language values (game's internal name):
 //   0 english      1 french       2 frenchcan    3 german
@@ -104,8 +101,8 @@ br_playerlang()
     return level.br_lang;
 }
 
-// Asks the player's game for its language setting (loc_language) a few times
-// after connecting, until it answers
+// Asks the player's game for its language setting (loc_language) every 2 s until it
+// answers. After 30 s it stops asking.
 br_detectlang()
 {
     self endon( "disconnect" );

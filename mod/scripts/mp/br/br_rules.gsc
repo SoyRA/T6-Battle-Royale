@@ -3,8 +3,7 @@
 //  Module of scripts/mp/_br.gsc (not run on its own: _br.gsc includes it)
 //
 //  A dedicated server takes these rules from server/gamesettings/br.cfg. A
-//  private match started from the game has no such file, so the mod sets the
-//  same rules here.
+//  private match has no such file, so the mod sets the same ones here.
 //
 //  KEEP BOTH IN SYNC: one br_rule() line per rule, same name and value as the
 //  "gts <name> <value>" line of br.cfg. tools/check_rules.py compares them and
@@ -12,7 +11,6 @@
 // =====================================================================
 #include common_scripts\utility;
 #include maps\mp\_utility;
-#include maps\mp\gametypes\_hud_util;
 #include scripts\mp\_br;
 #include scripts\mp\br\br_data;
 #include scripts\mp\br\br_map;

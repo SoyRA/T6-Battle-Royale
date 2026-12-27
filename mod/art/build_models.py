@@ -105,7 +105,7 @@ def slab(m, o, y0, y1, bev, front, back, side, bend=lambda x, z: 0, bseg=3, grid
 
 # ---------- textures ----------
 class Tex:
-    """Colour + height + gloss, drawn at double size. Wear follows the edges of the height."""
+    """Color + height + gloss, drawn at double size. Wear follows the edges of the height."""
     def __init__(s, w, h): s.w, s.h = w, h; z = (w * S, h * S); s.c = Image.new('RGB', z, (60, 60, 60)); s.z = Image.new('L', z, 128); s.g = Image.new('L', z, 90)
     def shape(s, kind, xy, col=None, z=None, g=None, blur=0, **k):
         xy = [tuple(q * S for q in p) for p in xy] if isinstance(xy[0], (list, tuple)) else [q * S for q in xy]
@@ -190,7 +190,7 @@ def armor_texture():
     body = (47, 51, 54); F = (0, 0, .5, 624 / 1024, -W, 0, W, HH); B = (.5, 0, 1, 624 / 1024, -W, 0, W, HH)
     X = lambda x: (x + W) / (2 * W) * 512; Z = lambda z: 624 - z / HH * 624
     t.shape('rectangle', (0, 0, 1024, 640), body, 128, 70)
-    # front: recess around the raised centre, side grooves, bolts, marks
+    # front: recess around the raised center, side grooves, bolts, marks
     out = lambda k, o=0: [(X(x) + o, Z(z)) for x, z in [(-W + k, k), (W - k, k), (W - k, 14.6 - k * .2), (4.9 - k * .35, HH - k), (-4.9 + k * .35, HH - k), (-W + k, 14.6 - k * .2)]]
     t.shape('polygon', out(.55), (54, 58, 61), 142, 80, blur=.8); t.shape('polygon', out(.95), body, 132, 72, blur=.8)
     for z in (3.2, 9.9, 13.6):
@@ -202,7 +202,7 @@ def armor_texture():
     for x0, y0, x1, y1 in ((.1, .08, .9, .3), (.1, .34, .47, .66), (.53, .34, .9, .66), (.1, .7, .9, .92)):
         r = (512 + x0 * 512, y0 * 624, 512 + x1 * 512, y1 * 624); t.shape('rounded_rectangle', r, (30, 32, 33), 165, 20, blur=3, radius=14)
         for q in range(int(r[1]) + 14, int(r[3]) - 6, 13): t.shape('rectangle', (r[0] + 12, q, r[2] - 12, q + 3), z=135, blur=.9)
-    # inner plate: blue-grey composite with an embossed frame, stripes and stencil
+    # inner plate: blue-gray composite with an embossed frame, stripes and stencil
     P = (0, 640 / 1024, 420 / 1024, 1, -6.3, 3.0, 6.3, 16.9); PX = lambda x: (x + 6.3) / 12.6 * 420; PZ = lambda z: 1024 - (z - 3) / 13.9 * 384
     t.shape('rectangle', (0, 640, 424, 1024), (62, 76, 86), 128, 110)
     poly = lambda k: [(PX(x), PZ(z)) for x, z in [(-6.3 + k, 3 + k), (6.3 - k, 3 + k), (6.3 - k, 13.1 - .3 * k), (3.6 - .4 * k, 16.9 - k), (-3.6 + .4 * k, 16.9 - k), (-6.3 + k, 13.1 - .3 * k)]]
