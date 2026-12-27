@@ -12,6 +12,9 @@ BRHud.BagBottom = BRHud.SlotBottom + BRHud.SlotSize + 10
 BRHud.BagWidth = 196
 BRHud.BagRow = 18
 BRHud.BagRows = 3
+-- Keys of the slots and of the open inventory: any smaller, and the arrow of the D-pad
+-- drawings cannot be made out
+BRHud.SlotKey = 16
 BRHud.HintTop = 76
 -- The first line is as tall as the game's own "Press F to pick up" (menu cursorhints,
 -- text scale 0.315): 0.315 x 48 = 15.1 units of a 480 screen = 22.7 of ours
@@ -20,7 +23,6 @@ BRHud.HintName = 24
 BRHud.HintSub = 15
 BRHud.HintWidth = 260
 BRHud.HintGap = 3
-BRHud.HintKeyGap = 6
 BRHud.OpenWidth = 180
 BRHud.OpenHeight = 12
 BRHud.NoticeHeight = 20
@@ -56,15 +58,21 @@ BRHud.NewSlot = function (Parent, Material, Bottom)
 		Line:setAlpha(0)
 		Slot.ring[I] = Line
 	end
-	-- Key badge, bottom left, sized to the key name
-	Slot.keyBox = LUI.UIElement.new()
-	Slot.keyBox:setLeftRight(true, false, -5, 9)
-	Slot.keyBox:setTopBottom(true, false, S - 9, S + 5)
-	Slot:addElement(Slot.keyBox)
-	Slot.keyBg = BRHud.Rect(Slot.keyBox, 0, 0, 0, 14, 0.05, 0.05, 0.05, 1)
-	Slot.keyLines = BRHud.Outline(Slot.keyBox, 0, 0, 14, 14, 0.95, 0.76, 0.19, 1)
-	Slot.keyText = BRHud.NewKeyText(Slot.keyBox, 2, 10)
+	-- Key, bottom left; a black copy under it as a shadow. The small one is for the names
+	-- that would reach the count
+	Slot.keys = {}
+	for I, Size in ipairs({ BRHud.SlotKey, 10 }) do
+		local Bottom = S + 4
+		local Key = {}
+		Key.shadow = BRHud.NewKeyBox(Slot, Bottom - Size + 1, Size)
+		for _, Part in ipairs(Key.shadow.key.parts) do
+			Part:setRGB(0, 0, 0)
+		end
+		Key.box = BRHud.NewKeyBox(Slot, Bottom - Size, Size)
+		Slot.keys[I] = Key
+	end
 	Slot.keyName = nil
+	Slot.gamepad = nil
 	-- Count, bottom right, big; a black copy under it as a shadow
 	Slot.countShadow = BRHud.Text(Slot, 0, 5, S - 11, 18, LUI.Alignment.Right)
 	Slot.countShadow:setRGB(0, 0, 0)
@@ -99,17 +107,24 @@ BRHud.SetRing = function (Slot, Progress)
 end
 
 BRHud.SetKeyBadge = function (Slot, Key)
-	if Key == Slot.keyName then
+	local Gamepad = BRHud.Gamepad()
+	if Key == Slot.keyName and Gamepad == Slot.gamepad then
 		return
 	end
 	Slot.keyName = Key
-	local W = math.max(14, BRHud.KeyWidth(Key, 10) + 6)
-	Slot.keyBox:setLeftRight(true, false, -5, -5 + W)
-	Slot.keyBg:setLeftRight(true, false, 0, W)
-	Slot.keyLines[1]:setLeftRight(true, false, 0, W)
-	Slot.keyLines[2]:setLeftRight(true, false, 0, W)
-	Slot.keyLines[4]:setLeftRight(true, false, W - 1, W)
-	BRHud.SetKeyText(Slot.keyText, Key, W)
+	Slot.gamepad = Gamepad
+	local Big = BRHud.KeyWidth(Key, BRHud.SlotKey) <= BRHud.SlotKey * 1.5
+	for I, Pair in ipairs(Slot.keys) do
+		local On = (I == 1) == Big
+		-- A narrow one is centered where a gamepad button goes
+		local Left = -3 + math.max(0, (Pair.box.size - BRHud.KeyWidth(Key, Pair.box.size)) / 2)
+		BRHud.SetKeyBox(Pair.box, Left, Key)
+		BRHud.SetKeyBox(Pair.shadow, Left + 1, Key)
+		BRHud.SetVisible(Pair.box, On)
+		-- Not with the drawing of a button: it ignores the color, so it would come out twice.
+		-- Looking for "^B" in the name does not find it in the game.
+		BRHud.SetVisible(Pair.shadow, On and not Gamepad)
+	end
 end
 
 -- "x2" at the bottom right; the slot is dim when there is none
@@ -154,12 +169,8 @@ BRHud.NewBag = function (Parent)
 	Bag.keys = {}
 	for I = 1, 3 do
 		local Key = {}
-		Key.box = LUI.UIElement.new()
-		Key.box:setTopBottom(true, false, 4, 16)
-		Bag.foot:addElement(Key.box)
-		Key.lines = BRHud.Outline(Key.box, 0, 0, 12, 12, 0.95, 0.76, 0.19, 1)
-		Key.key = BRHud.NewKeyText(Key.box, 1, 10)
-		Key.text = BRHud.Text(Bag.foot, 0, nil, 5, 10)
+		Key.box = BRHud.NewKeyBox(Bag.foot, 4, BRHud.SlotKey)
+		Key.text = BRHud.Text(Bag.foot, 0, nil, 6, 12)
 		Key.text:setAlpha(0.85)
 		Bag.keys[I] = Key
 	end
@@ -208,26 +219,21 @@ BRHud.UpdateBag = function (Bag, Controller, Data)
 		end
 	end
 	local Foot = 22 + Count * BRHud.BagRow
-	local H = Foot + 20
+	local H = Foot + 24
 	Bag:setTopBottom(false, true, -BRHud.BagBottom - H, -BRHud.BagBottom)
 	Bag.bg:setTopBottom(true, false, 0, H)
 	Bag.foot:setTopBottom(true, false, Foot, H)
 
-	-- "[7] Next  [F] Drop  [6] Close"
+	-- "7 Next  F Drop  6 Close"
 	local X = 8
 	for I = 1, 3 do
 		local Key = Bag.keys[I]
 		local Name = Names[I]
 		local Word = Parts[2 + I] or ""
-		local W = math.max(12, BRHud.KeyWidth(Name, 10) + 6)
-		Key.box:setLeftRight(true, false, X, X + W)
-		Key.lines[1]:setLeftRight(true, false, 0, W)
-		Key.lines[2]:setLeftRight(true, false, 0, W)
-		Key.lines[4]:setLeftRight(true, false, W - 1, W)
-		BRHud.SetKeyText(Key.key, Name, W)
-		X = X + W + 3
+		BRHud.SetKeyBox(Key.box, X, Name)
+		X = X + BRHud.KeyBoxWidth(Key.box, Name) + 3
 		Key.text:setText(Word)
-		W = BRHud.TextWidth(Word, 10)
+		local W = BRHud.TextWidth(Word, 12)
 		Key.text:setLeftRight(true, false, X, X + W + 2)
 		X = X + W + 9
 	end
@@ -244,7 +250,7 @@ BRHud.NewHintBox = function (Parent)
 	Box.edge:setLeftRight(true, false, 0, 3)
 	local Top = 5
 	Box.before = BRHud.Text(Box.root, 0, nil, Top, BRHud.HintLine)
-	Box.keyBox = BRHud.NewKeyBox(Box.root, Top - 2, BRHud.HintLine)
+	Box.keyBox = BRHud.NewKeyBox(Box.root, Top, BRHud.HintLine)
 	Box.after = BRHud.Text(Box.root, 0, nil, Top, BRHud.HintLine)
 	Top = Top + BRHud.HintLine + 3
 	Box.name = BRHud.Text(Box.root, 3, 0, Top, BRHud.HintName, LUI.Alignment.Center)
@@ -265,7 +271,7 @@ BRHud.NewInventory = function (Controller)
 	Inv.controller = Controller
 
 	-- Medkit slot and, to its left, the rarity of the weapon in hand, centered on
-	-- the slot's key badge
+	-- the slot's key
 	Inv.right = LUI.UIElement.new()
 	Inv.right:setLeftRight(true, true, 0, 0)
 	Inv.right:setTopBottom(true, true, 0, 0)
@@ -506,7 +512,7 @@ BRHud.TickInventory = function (Inv, Event)
 end
 
 -- Texts and color of a box; returns the width it needs. The line is "Press [{+activate}] to
--- pick up": text, the key in a yellow box, text
+-- pick up": text, the key in yellow, text
 BRHud.FillHintBox = function (Box, Controller, Color, Line, Name, Sub)
 	local R, G, B = BRHud.Color(Color)
 	Box.edge:setRGB(R, G, B)
@@ -514,7 +520,7 @@ BRHud.FillHintBox = function (Box, Controller, Color, Line, Name, Sub)
 	Box.name:setRGB(R, G, B)
 	Box.sub:setText(Sub)
 
-	local Before, Command, After = string.match(Line, "^(.-)%[{(.-)}%](.*)$")
+	local Before, Command, After = string.match(Line, "^(.-)%s*%[{(.-)}%]%s*(.*)$")
 	Box.key = nil
 	if Command ~= nil then
 		Box.key = BRHud.Key(Controller, Command)
@@ -530,7 +536,7 @@ BRHud.FillHintBox = function (Box, Controller, Color, Line, Name, Sub)
 	Box.widthAfter = BRHud.TextWidth(After, BRHud.HintLine)
 	Box.widthKey = 0
 	if Box.key ~= nil then
-		Box.widthKey = BRHud.KeyBoxWidth(Box.keyBox, Box.key) + BRHud.HintKeyGap * 2
+		Box.widthKey = BRHud.KeyBoxWidth(Box.keyBox, Box.key) + BRHud.KeyGap * 2
 	end
 	Box.widthLine = Box.widthBefore + Box.widthKey + Box.widthAfter
 	return math.max(BRHud.HintWidth, Box.widthLine + 24, BRHud.TextWidth(Name, BRHud.HintName) + 24)
@@ -543,7 +549,7 @@ BRHud.LayoutHintBox = function (Box, W)
 	Box.before:setLeftRight(true, false, X, X + Box.widthBefore + 2)
 	X = X + Box.widthBefore
 	if Box.key ~= nil then
-		BRHud.SetKeyBox(Box.keyBox, X + BRHud.HintKeyGap, Box.key)
+		BRHud.SetKeyBox(Box.keyBox, X + BRHud.KeyGap, Box.key)
 		Box.keyBox:setAlpha(1)
 	else
 		Box.keyBox:setAlpha(0)

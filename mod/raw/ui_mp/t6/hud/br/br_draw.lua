@@ -93,6 +93,14 @@ BRHud.Key = function (Controller, ...)
 	return nil
 end
 
+-- true if the last device used was a gamepad: the keys are then drawings of its buttons
+BRHud.Gamepad = function ()
+	local Ok, Gamepad = pcall(function ()
+		return Engine.LastInput_Gamepad()
+	end)
+	return Ok and Gamepad and true or false
+end
+
 -- With two keys bound the game gives both in one text, "J or K". That word goes smaller
 -- and centered, or it reads as a third key. Returns the first key, the word and the
 -- second key; the last two are nil with one key.
@@ -112,6 +120,8 @@ end
 
 BRHud.KeyOrSize = 0.6
 BRHud.KeyOrGap = 0.3
+-- Between a key and the text next to it: about a space
+BRHud.KeyGap = 5
 
 BRHud.KeyWidth = function (Name, Size)
 	local First, Word, Second = BRHud.SplitKeys(Name)
@@ -160,27 +170,23 @@ BRHud.SetKeyText = function (Text, Name, W)
 	end
 end
 
--- Yellow frame with the name of a key, as tall as the text plus 4
+-- The name of a key next to a text. A gamepad button is drawn as tall as the text
 BRHud.NewKeyBox = function (Parent, Top, Size)
 	local Box = LUI.UIElement.new()
-	Box:setTopBottom(true, false, Top, Top + Size + 4)
+	Box:setTopBottom(true, false, Top, Top + Size)
 	Parent:addElement(Box)
 	Box.size = Size
-	Box.lines = BRHud.Outline(Box, 0, 0, 14, Size + 4, 0.95, 0.76, 0.19, 1)
-	Box.key = BRHud.NewKeyText(Box, 2, Size)
+	Box.key = BRHud.NewKeyText(Box, 0, Size)
 	return Box
 end
 
 BRHud.KeyBoxWidth = function (Box, Name)
-	return math.max(Box.size + 4, BRHud.KeyWidth(Name, Box.size) + 8)
+	return BRHud.KeyWidth(Name, Box.size)
 end
 
 BRHud.SetKeyBox = function (Box, Left, Name)
 	local W = BRHud.KeyBoxWidth(Box, Name)
 	Box:setLeftRight(true, false, Left, Left + W)
-	Box.lines[1]:setLeftRight(true, false, 0, W)
-	Box.lines[2]:setLeftRight(true, false, 0, W)
-	Box.lines[4]:setLeftRight(true, false, W - 1, W)
 	BRHud.SetKeyText(Box.key, Name, W)
 end
 

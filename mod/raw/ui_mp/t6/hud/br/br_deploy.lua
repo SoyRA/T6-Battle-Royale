@@ -1,5 +1,5 @@
 -- Battle Royale HUD: the line under the deploy map. Module of brhud.lua.
---   [CLICK] to choose where to land
+--   CLICK to choose where to land
 -- The key is the one that fires: the selector takes whatever is bound to +attack.
 -- The game's own selector used here (br_beginselector) has no text.
 
@@ -30,11 +30,12 @@ BRHud.UpdateDeploy = function (Line)
 	end
 	local WKey = BRHud.KeyBoxWidth(Line.keyBox, Key)
 	local WText = math.ceil(BRHud.TextWidth(Parts[2], BRHud.DeployTextSize))
-	local W = 6 + WKey + 7 + WText + 8
+	local X = 8 + WKey + BRHud.KeyGap
+	local W = X + WText + 8
 	Line:setLeftRight(false, false, -W / 2, W / 2)
-	BRHud.SetKeyBox(Line.keyBox, 6, Key)
+	BRHud.SetKeyBox(Line.keyBox, 8, Key)
 	Line.text:setText(Parts[2])
-	Line.text:setLeftRight(true, false, 6 + WKey + 7, 6 + WKey + 7 + WText + 2)
+	Line.text:setLeftRight(true, false, X, X + WText + 2)
 	Line:setAlpha(1)
 end
 
@@ -46,7 +47,7 @@ BRHud.NewDeployLine = function (Controller)
 	Line:setAlpha(0)
 	Line.controller = Controller
 	BRHud.Rect(Line, 0, 0, 0, Size + 10, 0, 0, 0, 0.6)
-	Line.keyBox = BRHud.NewKeyBox(Line, 3, Size)
+	Line.keyBox = BRHud.NewKeyBox(Line, 5, Size)
 	Line.text = BRHud.Text(Line, 0, nil, 5, Size)
 	local function Update(Element, Event)
 		pcall(BRHud.UpdateDeploy, Element)

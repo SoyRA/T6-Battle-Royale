@@ -83,10 +83,7 @@ end
 
 -- The drawings follow the last device used, like the key prompts of the game
 BRHud.UpdateSwitchButtons = function (Panel)
-	local Ok, Gamepad = pcall(function ()
-		return Engine.LastInput_Gamepad()
-	end)
-	Gamepad = Ok and Gamepad and true or false
+	local Gamepad = BRHud.Gamepad()
 	if Gamepad == Panel.gamepad then
 		return
 	end
