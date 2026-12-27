@@ -178,8 +178,7 @@ br_precache()
     precacheshader( "progress_bar_fill" );
     precacheshader( "br_deploy_pin" );               // chosen deploy point
     precacheshader( "br_hud_person" );               // the ones of the others
-    precachelocationselector( "map_mortar_selector" );           // br_selector mortar
-    precachelocationselector( "br_deploy_cursor" );              // default selector, from mod.ff
+    precachelocationselector( "br_deploy_cursor" );              // cursor of the deploy map, from mod.ff
     precacheshader( "compass_supply_drop_green" );
     precachemodel( "tag_origin" );
     precachemodel( "t6_wpn_supply_drop_ally" );

@@ -152,7 +152,6 @@ Server dvars. Set them in the server's configuration, or in the console before s
 | `br_itemicons` | `8` | Item markers each player sees at once, `0` for none |
 | `br_itemiconrange` | `400` | Distance at which the markers show (40 units are about 1 m) |
 | `br_camo_uncommon`, `br_camo_rare`, `br_camo_epic`, `br_camo_legendary` | `0`, `0`, `0`, `15` | Camo of the weapons of each rarity (`15` is gold) |
-| `br_selector` | | Map used to choose the landing point: `mortar` uses the one of the mortar team |
 | `br_debug` | `0` | `1` turns on the chat commands for testing (listed in `br_debug.gsc`). On a dedicated server **anyone** can use them. It also sets `developer`, `developer_script` and `lui_developer` to `1` in the players' games until they close them |
 
 ## Troubleshooting

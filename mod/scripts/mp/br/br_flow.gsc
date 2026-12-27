@@ -340,14 +340,10 @@ br_selectorbitsreader()
 }
 
 // The game's plain selector, with a cursor of our own: the HUD writes the text
-// (br_deploy.lua), as the ones of the killstreaks bring theirs. br_selector
-// "mortar": the mortar team selector, which draws 3 marks.
+// (br_deploy.lua), as the ones of the killstreaks bring theirs.
 br_beginselector()
 {
-    if ( getdvar( "br_selector" ) == "mortar" )
-        self beginlocationmortarselection( "map_mortar_selector", 800 );
-    else
-        self beginlocationselection( "br_deploy_cursor", 1500 );
+    self beginlocationselection( "br_deploy_cursor", 1500 );
 }
 
 // Selector message without flooding the chat: only if the result changed or 3 s passed
