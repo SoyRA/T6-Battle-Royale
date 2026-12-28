@@ -184,7 +184,7 @@ br_onplayerkilled( einflictor, attacker, idamage, smeansofdeath, sweapon, vdir, 
     if ( bystorm )
     {
         foreach ( p in level.players )
-            p iprintln( p br_ptf( "died_outside_zone", self.name, level.br_alive.size ) );
+            p iprintln( p br_ptf( "died_outside_zone", self.name ) );
     }
 
     self br_dialog( "mission_fail" );

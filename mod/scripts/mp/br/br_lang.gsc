@@ -72,7 +72,7 @@ br_tl( lang, key )
     return key;
 }
 
-// Text in the server default language (logs and things every player shares)
+// Text in the server default language, for the log: players get theirs from br_pt()
 br_t( key )
 {
     return br_tl( level.br_lang, key );

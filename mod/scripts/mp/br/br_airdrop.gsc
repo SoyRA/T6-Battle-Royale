@@ -113,7 +113,9 @@ br_opencrate( crate )
     self endon( "disconnect" );
     if ( isdefined( crate.br_opening ) )
         return;
-    crate.br_opening = 1;
+    // The player, not a 1: if they leave the server in the middle it becomes undefined by
+    // itself, and the others can open the crate
+    crate.br_opening = self;
     // 3 s holding the key. The same time in the loop below and for bots (br_botloot)
     self br_sendopening( 3000 );
     self disableweapons();

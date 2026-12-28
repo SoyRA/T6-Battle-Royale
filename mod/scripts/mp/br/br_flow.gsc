@@ -25,7 +25,7 @@ br_graceperiod()
     // Keeps the grace period (players can still join) until the deploy
     while ( level.br_phase == "lobby" )
         wait 0.5;
-    wait 5;
+    wait 5;         // the way down: who joins then still lands (br_onplayerspawned)
 }
 
 // Changing team kills the player, and the native spawnbot command asks for a random one

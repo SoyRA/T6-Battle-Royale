@@ -198,6 +198,9 @@ br_selftest()
 {
     self endon( "disconnect" );
     wait 2;
+    // Bots shoot each other: the tested one could die, or the match end before the test
+    foreach ( p in level.br_alive )
+        p enableinvulnerability();
     br_log( "selftest;start;" + self.name );
     br_testbaseline();
     foreach ( base in level.br_weaponlist )
@@ -803,7 +806,14 @@ br_hazardtest()
         br_log( "hazardtest;no bot" );
         return;
     }
-    bot freezecontrols( 1 );
+    // The others too: with only one left, the match would end before the test does. The
+    // tested one is not invulnerable, or nothing that hurts it would be logged.
+    foreach ( p in level.br_alive )
+    {
+        p freezecontrols( 1 );
+        if ( p != bot )
+            p enableinvulnerability();
+    }
     spots = [];
     names = [];
     foreach ( item in level.br_items )
