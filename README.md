@@ -15,16 +15,17 @@ from scratch for Black Ops II, with its own HUD, bots and changes. Published wit
 | ![Deploy map](docs/img/deploy.jpg)<br>Choose where to land | ![Outside the zone](docs/img/outside_zone.jpg)<br>Outside the zone |
 | ![Supply drop](docs/img/supply_drop.jpg)<br>Supply drop | ![Map of the ESC menu](docs/img/map.jpg)<br>The zone on the map of the ESC menu |
 
-The screenshots are from a game in Spanish; the mod is also in English.
-
 ## Features
 
 - **Deploy map:** click where you want to land during the countdown, and change your mind until it ends.
+  You also see where the others are going to land.
 - **Loot:** 33 weapons in 5 rarities, attachments, perks, ammo, armor, medkits and grenades, with
   markers in the color of the item. Dead players drop everything they carried.
+- **Inventory:** take the attachments off the weapon in your hand, to use them on another one.
 - **Closing zone** in 5 phases, with a tall red wall at its edge that hurts as soon as you go through it. It is
   also drawn on the minimap and on the map of the ESC menu.
-- **Supply drops** with armor, a medkit and a legendary weapon.
+- **Supply drops** with armor, a medkit and a legendary weapon. Some also bring Specialist: every perk in
+  one item.
 - **Its own HUD:** zone timer, players alive, kills, health, armor, medkits and alerts.
 - **Reduced damage**, so fights last longer than in the normal game.
 - **Bots** that loot, heal and stay in the zone. Also works with [Bot Warfare](#bots).
@@ -163,6 +164,7 @@ Server dvars. Set them in the server's configuration, or in the console before s
 | `br_specialist` | `25` | Chance (%) that a supply drop brings Specialist, every perk in one item. `0` for never |
 | `br_dmgscale` | `1` | Multiplies the damage of guns |
 | `br_allowxp` | `0` | `1` gives XP, ranks and unlocks as in a normal match |
+| `modStats` | `1` | From Plutonium. `1` keeps separate statistics for the mod, so everybody starts at level 1. `0` uses the ones of the normal game: players keep their level |
 | `br_lang` | `en` | Language (`en`, `es`) until the game of a player tells its own. Languages without a translation use English |
 | `br_itemicons` | `8` | Item markers each player sees at once, `0` for none |
 | `br_itemiconrange` | `400` | Distance at which the markers show (40 units are about 1 m) |
