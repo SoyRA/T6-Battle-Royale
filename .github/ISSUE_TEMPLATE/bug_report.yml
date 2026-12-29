@@ -1,0 +1,65 @@
+name: Bug report
+description: Something in the mod does not work as it should
+labels: ["🐛 Bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The mod is finished, so new features are not planned, but bug reports are welcome. You can write in English or Spanish.
+  - type: input
+    id: version
+    attributes:
+      label: Mod version
+      description: It is in `%LOCALAPPDATA%\Plutonium\storage\t6\mods\mp_br\mod.json`.
+      placeholder: 1.1.0
+    validations:
+      required: true
+  - type: input
+    id: plutonium
+    attributes:
+      label: Plutonium version
+      description: Click your name in the Plutonium launcher. It is the number next to "Core", at the bottom.
+      placeholder: r5417
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where did it happen?
+      options:
+        - In a private match
+        - On my own dedicated server
+        - On someone else's dedicated server
+    validations:
+      required: true
+  - type: input
+    id: map
+    attributes:
+      label: Map
+      placeholder: Raid
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+      min_length: 30
+  - type: upload
+    id: files
+    attributes:
+      label: Screenshots or video
+      description: They help a lot, above all with problems on the screen.
+    validations:
+      accept: ".png,.jpg,.jpeg,.gif,.webp,.mp4,.mov,.webm"
+  - type: textarea
+    id: setup
+    attributes:
+      label: Bots, other scripts and changed settings
+      description: For example Bot Warfare, other server scripts, or the `br_` settings you changed.
+  - type: textarea
+    id: log
+    attributes:
+      label: Script errors
+      description: If you can, repeat it in a private match with `br_debug 1` and paste the errors of `%LOCALAPPDATA%\Plutonium\console.log`. Remove IPs and passwords first.
+      render: text

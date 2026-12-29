@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Common problems
+    url: https://github.com/SoyRA/T6-Battle-Royale#troubleshooting
+    about: Downloads that fail, matches that do not start, the wrong HUD...
+  - name: Problems with Plutonium
+    url: https://plutonium.pw/docs/
+    about: Installing it, logging in, or crashes that also happen without the mod.
+  - name: Security problems
+    url: https://github.com/SoyRA/T6-Battle-Royale/security/advisories/new
+    about: Something that could be used against servers or players. Only the author sees the report.
